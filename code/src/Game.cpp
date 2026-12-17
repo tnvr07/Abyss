@@ -377,7 +377,8 @@ void Game::updateCamera() {
 
 void Game::drawWorld(int ox, int oy) {
     Renderer& r = renderer_;
-    r.drawRoom(room_, ox, oy, camX_, camY_, viewW_, viewH_, frame_);
+    r.drawRoom(room_, ox, oy, camX_, camY_, viewW_, viewH_, frame_,
+               cell(player_.x()), cell(player_.y()));
 
     // Room coordinates -> screen cells, hiding anything outside the view.
     auto visible = [&](float x, float y, float w, float h) {

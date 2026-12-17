@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "Entity.h"
+#include "RgbScreen.h"
 
 class Room;
 
@@ -43,7 +44,8 @@ public:
 
     // Draws the part of the room inside the camera's view (viewW x viewH tiles
     // starting at camX, camY) with its top-left corner at screen cell (ox, oy).
-    void drawRoom(const Room& room, int ox, int oy, int camX, int camY, int viewW, int viewH, int frame);
+    void drawRoom(const Room& room, int ox, int oy, int camX, int camY, int viewW, int viewH, int frame,
+                  int playerX = -1, int playerY = -1);
     void drawSprite(int x, int y, const std::vector<std::string>& lines, Color color, bool bold = true);
     void drawChar(int x, int y, char ch, Color color, bool bold = false);
     void drawGlyph(int x, int y, const Glyph& g, Color color, bool bold = false);
@@ -54,6 +56,9 @@ public:
 private:
     Glyph tileGlyph(const Room& room, int tx, int ty, int frame, Color& color, bool& bold) const;
 
+    RgbScreen screen_;
+    bool rgb_ = false;
+    int indexedArea_ = -1;
     bool ready_ = false;
     bool unicode_ = false;
 };

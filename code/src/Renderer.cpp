@@ -1,6 +1,7 @@
 #include "Renderer.h"
 
 #include <clocale>
+#include <cstdlib>
 #include <cstring>
 #include <curses.h>
 #ifndef _WIN32
@@ -8,6 +9,7 @@
 #endif
 
 #include "Room.h"
+#include "RoomArt.h"
 
 namespace {
 
@@ -106,11 +108,7 @@ bool utf8Locale() {
 
 // ---------------------------------------------------------------- symbols
 const Glyph DOT{".", '.'};
-// Cave outlines: thin lines with rounded corners that trace the edge of the rock.
-const Glyph EDGE_H{"\u2500", '-'}, EDGE_V{"\u2502", '|'}, EDGE_DOT{"\u00B7", '+'};
-const Glyph EDGE_TL{"\u256D", '+'}, EDGE_TR{"\u256E", '+'}, EDGE_BL{"\u2570", '+'}, EDGE_BR{"\u256F", '+'};
-const Glyph EDGE_T_DOWN{"\u252C", '+'}, EDGE_T_UP{"\u2534", '+'}, EDGE_T_RIGHT{"\u251C", '+'}, EDGE_T_LEFT{"\u2524", '+'};
-const Glyph EDGE_CROSS{"\u253C", '+'};
+const Glyph ROCK{"#", '#'}, DUST{"·", '.'}, SPECK{"'", '\''};
 const Glyph DOOR{"+", '+'}, SPIKE{"^", '^'};
 const Glyph BOX_TL{"\u250C", '+'}, BOX_TR{"\u2510", '+'}, BOX_BL{"\u2514", '+'}, BOX_BR{"\u2518", '+'};
 const Glyph BOX_H{"\u2500", '-'}, BOX_V{"\u2502", '|'};
@@ -122,6 +120,135 @@ const Glyph CHECKPOINT{"\u00CE", 'I'}, DASH_ORB{"\u00BB", '>'}, JUMP_ORB{"Y", 'Y
 const Glyph WATER_A{"\u2248", '~'}, WATER_B{"~", '~'}, FUNGUS{"\u2663", '"'}, CRYSTAL{"\u2666", '*'};
 const Glyph SEAL{"\u2593", '%'}, DAYLIGHT{"\u263C", '*'};
 const Glyph DEBRIS[4] = {{"[", '['}, {"%", '%'}, {"\u00D7", 'x'}, {"[", '['}};
+
+// Detail is always in the background. Keep interactive glyphs exclusive to
+// their real tiles. Place ornament in world coordinates so it scrolls as rock does.
+Glyph detail(const Room& room, int zone, int x, int y, bool& motif) {
+    motif = true;
+    const unsigned seed = art::noise(x, y);
+    if (zone <= 1) {
+        // Roots in the flooded caverns and hanging chains in the mine.
+        int length = 2 + art::noise(x, 19) % 5;
+        if (art::noise(x, 7) % 5 == 0) {
+            for (int d = 1; d <= length; ++d) {
+                char over = room.at(x, y-d);
+                if (over == tiles::Wall) {
+                    if (zone == 1) return d % 2 ? Glyph{"┊",':'} : Glyph{"º",'o'};
+                    return d == length ? Glyph{"‚",','} : d % 2 ? Glyph{"╵",':'} : Glyph{"┆",':'};
+                }
+                if (over != tiles::Air) break;
+            }
+        }
+    } else if (zone == 2) {
+        // Recessed arches in the high shaft and along the chapel floor.
+        const int centre = y < 34 ? 25 : (x < 15 ? 8 : 27);
+        const int dx = std::abs(x - centre);
+        const int dy = y - (y < 34 ? 8 : 37);
+        const bool left = x < centre;
+        if (dy >= 0 && dy < 24 && dx <= 7) {
+            if (dy == 0 && dx < 2) return BOX_H;
+            if (dy == 0 && dx == 2) return left ? Glyph{"╭",'+'} : Glyph{"╮",'+'};
+            if (dy == 1 && dx == 2) return left ? Glyph{"╯",'+'} : Glyph{"╰",'+'};
+            if (dy == 1 && dx >= 3 && dx < 6) return BOX_H;
+            if (dy == 1 && dx == 6) return left ? Glyph{"╭",'+'} : Glyph{"╮",'+'};
+            if (dy == 2 && dx == 6) return left ? Glyph{"╯",'+'} : Glyph{"╰",'+'};
+            if (dy == 2 && dx == 7) return left ? Glyph{"╭",'+'} : Glyph{"╮",'+'};
+            if (dy >= 3 && dx == 7) return dy == 3 ? Glyph{"╪",'+'} : BOX_V;
+            if (dy == 3 && dx == 0) return {"◇",'o'};
+            if ((dy == 4 || dy == 2) && dx == 0) return {"┊",':'};
+        }
+    } else if (zone == 3) {
+        // Paired standards flank the arena.
+        int dx = std::abs(std::abs(x - 32) - 11), dy = y - 12;
+        if (dy >= 0 && dy <= 6 && dx <= 2) {
+            if (!dy) return {"─",'-'};
+            if (dy == 3 && dx == 0) return {"◇",'o'};
+            if (dx == 2 && dy < 5) return {"│",'|'};
+            if (dy+dx == 6) return {"·",'.'};
+            if (dy+dx < 6) return {"░",':'};
+        }
+    } else if (seed % 59 == 0) {
+        return {"✧", '.'}; // distant stars
+    }
+    motif = false;
+    if (seed % 17 == 0) return SPECK;
+    if (seed % 5 == 0) return DUST;
+    return DOT;
+}
+
+bool wantsRgb() {
+#ifndef _WIN32
+    auto env = [](const char* key) {
+        const char* s = std::getenv(key);
+        return std::string(s ? s : "");
+    };
+    if (env("ABYSS_COLOR") == "indexed") return false;
+    if (env("ABYSS_COLOR") == "rgb") return true;
+    return env("COLORTERM") == "truecolor" || env("COLORTERM") == "24bit" ||
+           env("TERM_PROGRAM") == "vscode";
+#else
+    return false;
+#endif
+}
+
+// Indexed terminals reuse a small, fixed set of pairs across room changes.
+void themePairs(int zone) {
+    if (!has_colors()) return;
+    auto pair = [](Color c, short fg, short bg) {
+        if (pairFor(c) < COLOR_PAIRS) init_pair(pairFor(c),fg,bg);
+    };
+    auto p = art::palettes[zone];
+    if (COLORS < 256) {
+        const short accents[] = {COLOR_CYAN,COLOR_YELLOW,COLOR_BLUE,COLOR_RED,COLOR_MAGENTA};
+        pair(Color::Wall,COLOR_BLACK,accents[zone]);
+        pair(Color::Floor,accents[zone],COLOR_BLACK);
+        return;
+    }
+    pair(Color::Default,252,16);
+    pair(Color::Wall,16,p.stone256);
+    if (COLOR_PAIRS > COLOR_COUNT + 4) {
+        init_pair(COLOR_COUNT + 1,16,p.metal256);
+        init_pair(COLOR_COUNT + 2,p.detail256,233);
+        init_pair(COLOR_COUNT + 3,p.metal256,235);
+        init_pair(COLOR_COUNT + 4,236,16);
+    }
+    pair(Color::Floor,238,232);
+    pair(Color::Machine,p.metal256,p.stone256);
+    pair(Color::MachineFill,p.metal256,p.stone256);
+    pair(Color::Column,p.detail256,232);
+    pair(Color::DebrisOrange,p.metal256,232);
+    pair(Color::DebrisPurple,p.detail256,232);
+    pair(Color::Water,81,18);
+    pair(Color::Fungus,p.metal256,232);
+    pair(Color::Crystal,87,232);
+    pair(Color::Checkpoint,16,221);
+    pair(Color::Spike,210,52);
+    pair(Color::Veil,225,54);
+    pair(Color::Seal,215,88);
+    pair(Color::Daylight,230,173);
+    pair(Color::Player,16,231);
+    pair(Color::Boss,203,16);
+}
+
+// Foreground/UI colours remain consistent across the five rooms.
+art::Ink spriteInk(Color c) {
+    switch (c) {
+        case Color::Player:     return {0x10132b,0xf5ffff};
+        case Color::PlayerHurt: return {0xffffff,0xe62f49};
+        case Color::Bat:        return {0xee99ff,-1};
+        case Color::Enemy:      return {0xffae54,-1};
+        case Color::Boss:       return {0xff7766,-1};
+        case Color::BossAlert:  return {0xffea50,-1};
+        case Color::Slash:      return {0xffffff,-1};
+        case Color::Knife:      return {0x81eeff,-1};
+        case Color::Heart:      return {0xff637e,0};
+        case Color::HudDim:     return {0x808597,0};
+        case Color::Warn:       return {0xffd388,0};
+        case Color::Energy:
+        case Color::Title:      return {0x76e3ed,0};
+        default:                return {0xe6e7f4,0};
+    }
+}
 
 }  // namespace
 
@@ -142,7 +269,12 @@ bool Renderer::init(bool asciiOnly, std::string& error) {
 #ifdef NCURSES_VERSION
     set_escdelay(25);
 #endif
-    definePairs();
+    rgb_ = wantsRgb();
+    indexedArea_ = -1;
+    if (rgb_) {
+        refresh();  // complete curses setup before VT takes over drawing
+        screen_.invalidate();
+    } else definePairs();
     ready_ = true;
     return true;
 }
@@ -163,7 +295,7 @@ int Renderer::pollKey() {
         case KEY_ENTER: return keys::Enter;
         case 27: return keys::Escape;
 #ifdef KEY_RESIZE
-        case KEY_RESIZE: return keys::Resize;
+        case KEY_RESIZE: screen_.invalidate(); return keys::Resize;
 #endif
         default: return (k >= 0 && k < 256) ? k : keys::None;
     }
@@ -172,14 +304,27 @@ int Renderer::pollKey() {
 int Renderer::cols() const { return COLS; }
 int Renderer::rows() const { return LINES; }
 
-void Renderer::beginFrame() { erase(); }
+void Renderer::beginFrame() {
+    if (rgb_) screen_.begin(cols(),rows());
+    else erase();
+}
 
-void Renderer::endFrame() { refresh(); }
+void Renderer::endFrame() {
+    if (rgb_) screen_.flush();
+    else refresh();
+}
 
 // ---------------------------------------------------------------- primitives
 
 void Renderer::drawChar(int x, int y, char ch, Color color, bool bold) {
     if (!onScreen(x, y)) return;
+    if (rgb_) {
+        if (static_cast<unsigned char>(ch) < 32 || ch == 127) ch = ' ';
+        const auto ink = spriteInk(color);
+        const char text[] = {ch,0};
+        screen_.put(x,y,text,ink.fg,ink.bg,bold);
+        return;
+    }
     attr_t a = attrFor(color, bold);
     attron(a);
     mvaddch(y, x, static_cast<chtype>(static_cast<unsigned char>(ch)));
@@ -192,6 +337,11 @@ void Renderer::drawGlyph(int x, int y, const Glyph& g, Color color, bool bold) {
         return;
     }
     if (!onScreen(x, y)) return;
+    if (rgb_) {
+        const auto ink = spriteInk(color);
+        screen_.put(x,y,g.unicode,ink.fg,ink.bg,bold);
+        return;
+    }
     attr_t a = attrFor(color, bold);
     attron(a);
     mvaddstr(y, x, g.unicode);   // one multi-byte UTF-8 character
@@ -237,27 +387,7 @@ Glyph Renderer::tileGlyph(const Room& room, int tx, int ty, int frame, Color& co
 
     switch (c) {
         case tiles::Air: color = Color::Floor; return DOT;
-        case tiles::Wall: {
-            // Join to a neighbouring wall only when both face the same open space, so
-            // the line follows the cave's edge instead of branching into solid rock.
-            color = Color::Wall;
-            auto open = [&](int x, int y) { return room.inside(x, y) && !tiles::isSolid(room.at(x, y)); };
-            auto wall = [&](int x, int y) { return room.at(x, y) == tiles::Wall; };
-            bool r = wall(tx + 1, ty) && (open(tx, ty - 1) || open(tx + 1, ty - 1) || open(tx, ty + 1) || open(tx + 1, ty + 1));
-            bool l = wall(tx - 1, ty) && (open(tx, ty - 1) || open(tx - 1, ty - 1) || open(tx, ty + 1) || open(tx - 1, ty + 1));
-            bool d = wall(tx, ty + 1) && (open(tx - 1, ty) || open(tx - 1, ty + 1) || open(tx + 1, ty) || open(tx + 1, ty + 1));
-            bool u = wall(tx, ty - 1) && (open(tx - 1, ty) || open(tx - 1, ty - 1) || open(tx + 1, ty) || open(tx + 1, ty - 1));
-            int links = u + d + l + r;
-            if (links == 4) return EDGE_CROSS;
-            if (links == 3) return !u ? EDGE_T_DOWN : !d ? EDGE_T_UP : !l ? EDGE_T_RIGHT : EDGE_T_LEFT;
-            if (d && r) return EDGE_TL;
-            if (d && l) return EDGE_TR;
-            if (u && r) return EDGE_BL;
-            if (u && l) return EDGE_BR;
-            if (l || r) return EDGE_H;
-            if (u || d) return EDGE_V;
-            return EDGE_DOT;
-        }
+        case tiles::Wall: color = Color::Wall; return ROCK;
         case tiles::Door: color = Color::Door; bold = true; return DOOR;
         case tiles::Spike: color = Color::Spike; return SPIKE;
         case tiles::Veil: color = Color::Veil; return (frame / 4) % 2 ? VEIL_A : VEIL_B;
@@ -309,7 +439,12 @@ Glyph Renderer::tileGlyph(const Room& room, int tx, int ty, int frame, Color& co
             if (!u && !r) return BOX_TR;
             if (!d && !l) return BOX_BL;
             if (!d && !r) return BOX_BR;
-            if (!u || !d) return BOX_H;
+            if (!u || !d) {
+                // A pair of braces just inside each end of a metal platform.
+                if (!is(tx-2,ty,tiles::Machine) || !is(tx+2,ty,tiles::Machine))
+                    return !u ? Glyph{"╥",'+'} : Glyph{"╨",'+'};
+                return BOX_H;
+            }
             if (!l || !r) return BOX_V;
             color = Color::MachineFill;                                         // inside: panels
             return (tx + ty) % 2 == 0 ? BLOCK : Glyph{" ", ' '};
@@ -319,15 +454,54 @@ Glyph Renderer::tileGlyph(const Room& room, int tx, int ty, int frame, Color& co
     }
 }
 
-void Renderer::drawRoom(const Room& room, int ox, int oy, int camX, int camY, int viewW, int viewH, int frame) {
+void Renderer::drawRoom(const Room& room, int ox, int oy, int camX, int camY,
+                        int viewW, int viewH, int frame, int playerX, int playerY) {
+    const art::Lighting lights(room,playerX,playerY);
+    if (!rgb_ && indexedArea_ != lights.zone) {
+        indexedArea_ = lights.zone;
+        themePairs(indexedArea_);
+    }
     for (int vy = 0; vy < viewH; ++vy) {
         for (int vx = 0; vx < viewW; ++vx) {
             int tx = camX + vx, ty = camY + vy;
-            if (!room.inside(tx, ty)) continue;
+            if (!room.inside(tx,ty) || !onScreen(ox+vx,oy+vy)) continue;
+            char tile = room.at(tx,ty);
+            if (tile == tiles::Void) {
+                if (rgb_) screen_.put(ox+vx,oy+vy," ",0xe6e7f4,0);
+                else if (COLORS >= 256) drawChar(ox+vx,oy+vy,' ',Color::Default);
+                continue;
+            }
             Color color = Color::Default;
-            bool bold = false;
-            Glyph g = tileGlyph(room, tx, ty, frame, color, bold);
-            if (g.ascii != ' ') drawGlyph(ox + vx, oy + vy, g, color, bold);
+            bool bold = false, motif = false;
+            Glyph g = tileGlyph(room,tx,ty,frame,color,bold);
+            if (tile == tiles::Air) g = detail(room,lights.zone,tx,ty,motif);
+            if (!rgb_) {
+                if (COLORS >= 256 && COLOR_PAIRS > COLOR_COUNT + 4 && !motif) {
+                    float glow = lights.at(tx,ty).power;
+                    int shade = 0;
+                    if (tile == tiles::Wall && glow > .42f) shade = 1;
+                    if (tile == tiles::Air) {
+                        if (glow > .45f) shade = 3;
+                        else if (glow > .12f) shade = 2;
+                        else if (art::Lighting::exposureAt(tx,ty) < .46f) shade = 4;
+                    }
+                    if (shade) {
+                        attr_t a = COLOR_PAIR(COLOR_COUNT + shade);
+                        attron(a);
+                        if (unicode_) mvaddstr(oy+vy,ox+vx,g.unicode);
+                        else mvaddch(oy+vy,ox+vx,g.ascii);
+                        attroff(a);
+                        continue;
+                    }
+                }
+                if (motif) color = Color::Column;
+                drawGlyph(ox+vx,oy+vy,g,color,bold);
+                continue;
+            }
+            bool top = !tiles::isSolid(room.at(tx,ty-1));
+            auto ink = lights.paint(tile,tx,ty,top,motif);
+            const char plain[] = {g.ascii,0};
+            screen_.put(ox+vx,oy+vy,unicode_ ? g.unicode : plain,ink.fg,ink.bg,bold);
         }
     }
 }

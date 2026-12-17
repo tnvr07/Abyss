@@ -1,6 +1,6 @@
 # Abyss: playable prototype
 
-A first vertical slice of the game from the proposal: a real-time Metroidvania that runs in the terminal. It has four connected rooms, two abilities that open new paths, two enemy types, a boss, checkpoints, a map and a plain-text save file.
+A first vertical slice of the game from the proposal: a real-time Metroidvania that runs in the terminal. It has five connected rooms, two abilities that open new paths, two enemy types, a boss, checkpoints, a map and a plain-text save file.
 
 ## Build and run (Linux)
 
@@ -18,6 +18,19 @@ In VS Code, open the integrated terminal (Ctrl+`) and run the same commands. If 
 Use a terminal of at least **80 x 24** with UTF-8 (the default on Ubuntu). If the symbols look broken, run `./build/abyss --ascii` for plain ASCII. Run the tests with `ctest --test-dir build --output-on-failure`.
 
 **Windows:** install MSYS2, then run `pacman -S mingw-w64-x86_64-gcc mingw-w64-x86_64-cmake mingw-w64-x86_64-ncurses` and build the same way. Only `Renderer.cpp` touches the terminal library, so switching to PDCurses only changes that file.
+
+## Room colours
+
+The Sump uses deep teal and lime. Old Mine pairs copper with ice blue. Sunken Temple uses indigo and mint, Warden’s Hollow uses garnet and amber, and Abyss Mouth fades from violet into dawn gold.
+
+The maps still define all collisions, routes and pickups. Roots, chains, arches, banners and stars are dim scenery. The white `@` lights the nearby rock. Lanterns, orbs, water and crystals also light their surroundings. Edit the five palette rows in `src/RoomArt.h` to tune the colours.
+
+On Linux and macOS, the renderer detects true colour through `COLORTERM` or VS Code. Other terminals use curses with a smaller palette. The plain character flag `--ascii` works in either mode.
+
+```bash
+ABYSS_COLOR=rgb ./build/abyss       # force 24-bit colour on a compatible terminal
+ABYSS_COLOR=indexed ./build/abyss   # force the curses palette
+```
 
 ## Controls
 
@@ -80,12 +93,14 @@ src/
   CombatSystem.*         sword hits, bounces, knives, contact damage, rewards
   Hud.*                  status bar, messages, map screen, title, pop-up panels
   Renderer.*             ncurses wrapper; colours, room, sprites, panels
+  RoomArt.h              room palettes, lighting and materials
+  RgbScreen.h            optional true colour terminal output
   InputHandler.*         raw keys -> game actions
   SaveManager.*          checkpoint progress as key=value text
   Room.*                 loads maps/*.txt
   Game.*                 owns the world and runs the loop
   Tuning.h               every gameplay number in one place
-maps/room1..4.txt        the rooms, editable in any text editor
+maps/room1..5.txt        the rooms, editable in any text editor
 tests/physics_test.cpp   28 checks on small built-in rooms: jumps, dash, veils, enemies, boss, combat, saving
 tests/map_test.cpp       plays every real map with the real physics and checks the ability gates
 tools/generate_maps.py   optional: regenerates maps/*.txt (caves + hand-placed set pieces)
@@ -93,7 +108,7 @@ tools/generate_maps.py   optional: regenerates maps/*.txt (caves + hand-placed s
 
 ## Editing rooms
 
-Rooms are plain text, 64 columns wide and as tall as you like; the camera scrolls. They're drawn in a roguelike style. Chambers are outlined with `#` walls (drawn as thin lines that trace the cave's edge) and filled with `.` floor dots. Spaces are solid black rock between chambers.
+Rooms are plain text, 64 columns wide and as tall as you like; the camera scrolls. They're drawn in a roguelike style. Shaded `#` walls outline the chambers. Dots mark traversable space. Spaces are solid black rock between chambers.
 
 Lines starting with `@` set the area's name and its neighbours: `@up=`, `@down=`, `@left=`, `@right=`. An exit is a gap in the map's outer border. Leave through the top and you arrive at the next area's `D` marker. Drop through the bottom and you arrive at the area below's `T` marker.
 
@@ -103,18 +118,18 @@ The game turns simple map letters into joined-up symbols:
 |---|---|---|
 | `.` | `.` (dim) | open space inside a chamber |
 | ` ` (space) | nothing | solid rock |
-| `#` | thin outline `╭─╮ │ ╰─╯` | wall: the edge of the rock (`-` `|` `+` with `--ascii`) |
+| `#` | shaded `#` | solid rock wall |
 | `+` | orange `+` | doorway |
 | `=` | `╞■═■═╡` | bridge you can stand on |
 | `m` | `┌──┐ │■ ■│ └──┘` | machinery block you can stand on (any rectangle) |
-| `\|` | brown `╤ ║ ■` | background column (you walk in front of it) |
+| `\|` | tinted `╤ ║ ■` | background column (you walk in front of it) |
 | `,` `"` `*` | `[ % ×`  `♣`  `♦` | background rubble, fungus, crystals |
 | `~` | blue `≈` | shallow water (you wade through it) |
 | `^` | red `^` | spikes |
 | `B` | purple `¦` | energy veil (only a Dash gets through) |
 | `S` | red `▓` | seal (opens when the Warden falls) |
-| `E` | yellow `☼` | daylight: touch it to escape the Abyss |
-| `C` | green `Î` | lantern checkpoint |
+| `E` | gold `☼` | daylight: touch it to escape the Abyss |
+| `C` | highlighted `Î` | lantern checkpoint |
 | `d` / `j` / `h` | `»` / `Y` / `♥` | Dash orb / Double Jump orb / heart vessel |
 | `P` | `@` | player start (room1) |
 | `L` `R` `D` `T` | | where you arrive from the left / right / below / above |
