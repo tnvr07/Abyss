@@ -16,8 +16,8 @@ constexpr int MIN_ROWS = 24;
 int cell(float v) { return static_cast<int>(std::lround(v)); }
 }  // namespace
 
-Game::Game(std::string dataDir, std::string savePath, bool freshStart)
-    : dataDir_(std::move(dataDir)), saves_(std::move(savePath)), freshStart_(freshStart) {}
+Game::Game(std::string dataDir, std::string savePath, bool freshStart, bool asciiOnly)
+    : dataDir_(std::move(dataDir)), saves_(std::move(savePath)), freshStart_(freshStart), asciiOnly_(asciiOnly) {}
 
 // ------------------------------------------------------------------ setup and rooms
 
@@ -120,7 +120,7 @@ int Game::run() {
         std::cerr << "Abyss: " << error << "\n(Run from the build folder, or pass --data <path to maps>.)\n";
         return 1;
     }
-    if (!renderer_.init(error)) {
+    if (!renderer_.init(asciiOnly_, error)) {
         std::cerr << "Abyss: " << error << '\n';
         return 1;
     }
@@ -343,7 +343,7 @@ void Game::drawWorld(int ox, int oy) {
     int px = ox + cell(player_.x()), py = oy + cell(player_.y());
     int dir = player_.facing();
     if (player_.dashing()) {
-        r.drawChar(px - dir, py, '-', Color::DashOrb, false);
+        r.drawChar(px - dir, py, '-', Color::Energy, false);
         r.drawChar(px - 2 * dir, py, '-', Color::HudDim, false);
     }
     r.drawSprite(px, py, player_.sprite(), player_.color());

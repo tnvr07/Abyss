@@ -2,6 +2,10 @@
 
 #include <algorithm>
 
+namespace {
+const Glyph HEART{"\u2665", 'o'}, PIP{"\u25A0", '|'}, EMPTY{"\u00B7", '.'}, LINK_H{"\u2500", '-'}, LINK_V{"\u2502", '|'};
+}  // namespace
+
 // ------------------------------------------------------------------ message line
 
 void Hud::say(const std::string& text, int frames) {
@@ -34,18 +38,18 @@ void Hud::drawStatus(Renderer& r, int ox, const Room& room, const Player& player
     x += static_cast<int>(hpLabel.size());
     for (int i = 0; i < player.maxHp(); ++i) {
         bool full = i < player.hp();
-        r.drawChar(x++, 0, full ? 'o' : '.', full ? Color::Heart : Color::HudDim, true);
+        r.drawGlyph(x++, 0, full ? HEART : EMPTY, full ? Color::Heart : Color::HudDim, true);
     }
     r.drawText(x, 0, enLabel, Color::Hud);
     x += static_cast<int>(enLabel.size());
     for (int i = 0; i < player.maxEnergy(); ++i) {
         bool full = i < player.energy();
-        r.drawChar(x++, 0, full ? '|' : '.', full ? Color::DashOrb : Color::HudDim, true);
+        r.drawGlyph(x++, 0, full ? PIP : EMPTY, full ? Color::Energy : Color::HudDim, true);
     }
 
     // Second row: abilities, and a health bar for any enemy that wants one (the boss)
-    r.drawText(ox, 1, "[DASH]", player.hasDash() ? Color::DashOrb : Color::HudDim, true);
-    r.drawText(ox + 7, 1, "[DOUBLE JUMP]", player.hasDoubleJump() ? Color::JumpOrb : Color::HudDim, true);
+    r.drawText(ox, 1, "[DASH]", player.hasDash() ? Color::Energy : Color::HudDim, true);
+    r.drawText(ox + 7, 1, "[DOUBLE JUMP]", player.hasDoubleJump() ? Color::Warn : Color::HudDim, true);
     for (const auto& e : enemies) {
         if (!e->showsHealthBar()) continue;
         std::string label = e->healthBarLabel() + " ";
@@ -54,7 +58,7 @@ void Hud::drawStatus(Renderer& r, int ox, const Room& room, const Player& player
         bx += static_cast<int>(label.size());
         for (int i = 0; i < e->maxHp(); ++i) {
             bool full = i < e->hp();
-            r.drawChar(bx++, 1, full ? '#' : '.', full ? Color::Boss : Color::HudDim, true);
+            r.drawGlyph(bx++, 1, full ? PIP : EMPTY, full ? Color::Boss : Color::HudDim, true);
         }
     }
 }
@@ -82,20 +86,17 @@ void Hud::drawMap(Renderer& r, const std::vector<MapRoom>& rooms) const {
         int bx = horizontal ? px + 2 + i * (boxW + gap) : px + 2;
         int by = horizontal ? py + 3 : py + 3 + i * 4;
         Color c = room.current ? Color::Player : room.visited ? Color::Hud : Color::HudDim;
-        std::string edge = "+" + std::string(boxW - 2, '-') + "+";
         std::string name = " " + (room.visited ? room.label : std::string("???"));
-        name.resize(boxW - 2, ' ');
         std::string marks = room.current ? " @ you" : "";
         if (room.checkpoint) marks += " !";
-        marks.resize(boxW - 2, ' ');
-
-        r.drawText(bx, by, edge, c, room.current);
-        r.drawText(bx, by + 1, "|" + name + "|", c, room.current);
-        r.drawText(bx, by + 2, "|" + marks + "|", c, room.current);
-        r.drawText(bx, by + 3, edge, c, room.current);
+        r.drawBox(bx, by, boxW, 4, c, true);
+        r.drawText(bx + 1, by + 1, name, c, room.current);
+        r.drawText(bx + 1, by + 2, marks, c, room.current);
         if (i + 1 < n) {
-            if (horizontal) r.drawText(bx + boxW, by + 1, std::string(gap, '-'), Color::Hud);
-            else r.drawChar(bx + boxW / 2, by + 4, '|', Color::Hud);
+            if (horizontal)
+                for (int g = 0; g < gap; ++g) r.drawGlyph(bx + boxW + g, by + 1, LINK_H, Color::Hud);
+            else
+                r.drawGlyph(bx + boxW / 2, by + 4, LINK_V, Color::Hud);
         }
     }
     int legendY = horizontal ? py + 8 : py + panelH - 2;

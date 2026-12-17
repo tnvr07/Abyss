@@ -15,7 +15,7 @@ cmake --build build
 
 In VS Code, open the integrated terminal (Ctrl+`) and run the same commands. If you use the **CMake Tools** extension, it will find `CMakeLists.txt` automatically.
 
-Use a terminal of at least **80 x 24**. Run the tests with `ctest --test-dir build --output-on-failure`.
+Use a terminal of at least **80 x 24** with UTF-8 (the default on Ubuntu). If the symbols look broken, run `./build/abyss --ascii` for plain ASCII. Run the tests with `ctest --test-dir build --output-on-failure`.
 
 **Windows:** install MSYS2, then run `pacman -S mingw-w64-x86_64-gcc mingw-w64-x86_64-cmake mingw-w64-x86_64-ncurses` and build the same way. Only `Renderer.cpp` touches the terminal library, so switching to PDCurses only changes that file.
 
@@ -88,15 +88,26 @@ tests/physics_test.cpp   27 checks: jumps, ability gates, enemies, boss, combat,
 
 ## Editing rooms
 
-Rooms are plain text, 64 x 18. Lines starting with `@` set the room's name and its left and right neighbours.
+Rooms are plain text, 64 x 18, drawn in a roguelike style. Chambers are outlined with `#` walls and filled with `.` floor dots. Spaces are solid black rock between chambers. Lines starting with `@` set the room's name and its left and right neighbours.
 
-| Char | Meaning | Char | Meaning |
-|---|---|---|---|
-| `#` | wall | `P` | player start (room1) |
-| `=` | platform | `L` / `R` | where you appear when entering from the left / right |
-| `^` | spikes | `p` | patrolling Husk |
-| `B` | energy veil (Dash passes through) | `c` | flying Shade |
-| `C` | lantern checkpoint | `W` | the Warden (its bottom-left cell) |
-| `d` / `j` / `+` | Dash orb / Double Jump orb / heart vessel | | |
+The game turns some map letters into joined-up symbols, so you only type simple characters:
+
+| In the map file | On screen | Meaning |
+|---|---|---|
+| `.` | `.` (dim) | open space inside a chamber |
+| ` ` (space) | nothing | solid rock |
+| `#` | `#` | wall |
+| `+` | orange `+` | doorway (exits sit on the left and right edges) |
+| `=` | `╞■═■═╡` | bridge you can stand on |
+| `m` | `┌──┐ │■ ■│ └──┘` | machinery block you can stand on (any rectangle) |
+| `\|` | brown `╤ ║ ■` | background column (you walk in front of it) |
+| `,` | `[ % ×` | background rubble |
+| `^` | red `^` | spikes |
+| `B` | purple `¦` | energy veil (only a Dash gets through) |
+| `C` | green `Î` | lantern checkpoint |
+| `d` / `j` / `h` | `»` / `Y` / `♥` | Dash orb / Double Jump orb / heart vessel |
+| `P` | `@` | player start (room1) |
+| `L` / `R` | | where you appear when entering from the left / right |
+| `p` / `c` / `W` | `g` / `V` / the Warden | patrolling Husk / flying Shade / boss (its bottom-left cell) |
 
 A single jump rises about 3.7 tiles, and a double jump about 7.5. So a ledge 3 tiles up is reachable, while 5 or more needs Double Jump. `physics_test` checks these gates whenever you change `Tuning.h` or the maps.

@@ -11,8 +11,18 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
 endif()
 
 # ncurses on Linux/macOS, PDCurses (or ncurses from MSYS2) on Windows.
+# The wide-character build (ncursesw) is needed to draw Unicode symbols.
 if(NOT WIN32)
     set(CURSES_NEED_NCURSES TRUE)
+    set(CURSES_NEED_WIDE TRUE)
+    # A build folder made by an older version may remember the non-Unicode
+    # ncurses. Forget it so the wide one is found (otherwise symbols print as "M-").
+    if(CURSES_NCURSES_LIBRARY AND NOT CURSES_NCURSES_LIBRARY MATCHES "ncursesw")
+        unset(CURSES_NCURSES_LIBRARY CACHE)
+        unset(CURSES_CURSES_LIBRARY CACHE)
+        unset(CURSES_FORM_LIBRARY CACHE)
+        unset(CURSES_INCLUDE_PATH CACHE)
+    endif()
 endif()
 find_package(Curses REQUIRED)
 
@@ -35,7 +45,7 @@ target_include_directories(abyss PRIVATE ${CURSES_INCLUDE_DIRS})
 target_link_libraries(abyss PRIVATE ${CURSES_LIBRARIES})
 
 # The game finds its maps here, so it runs from any folder.
-target_compile_definitions(abyss PRIVATE ABYSS_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/maps")
+target_compile_definitions(abyss PRIVATE ABYSS_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/maps" NCURSES_WIDECHAR=1)
 
 if(MSVC)
     target_compile_options(abyss PRIVATE /W4)

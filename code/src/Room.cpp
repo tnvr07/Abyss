@@ -49,14 +49,14 @@ bool Room::load(const std::string& path, const std::string& roomId, std::string&
     width_ = 0;
     for (const auto& row : grid_) width_ = std::max(width_, static_cast<int>(row.size()));
     // Editors often strip trailing spaces, so pad every row back to full width.
-    for (auto& row : grid_) row.resize(width_, tiles::Empty);
+    for (auto& row : grid_) row.resize(width_, tiles::Void);
 
     for (int ty = 0; ty < height_; ++ty) {
         for (int tx = 0; tx < width_; ++tx) {
             char c = grid_[ty][tx];
             if (isSpawnMarker(c)) {
                 spawns_.push_back({c, tx, ty});
-                grid_[ty][tx] = tiles::Empty;
+                grid_[ty][tx] = tiles::Air;
             }
         }
     }
@@ -68,11 +68,11 @@ bool Room::inside(int tx, int ty) const {
 }
 
 char Room::at(int tx, int ty) const {
-    return inside(tx, ty) ? grid_[ty][tx] : tiles::Empty;
+    return inside(tx, ty) ? grid_[ty][tx] : tiles::Void;
 }
 
 void Room::clearTile(int tx, int ty) {
-    if (inside(tx, ty)) grid_[ty][tx] = tiles::Empty;
+    if (inside(tx, ty)) grid_[ty][tx] = tiles::Air;
 }
 
 bool Room::findSpawn(char kind, int& tx, int& ty) const {

@@ -19,16 +19,24 @@ constexpr int Escape = 1005;
 constexpr int Resize = 1006;
 }  // namespace keys
 
+// A symbol with a Unicode form and a plain-ASCII fallback for terminals
+// that can't show Unicode (or when the game runs with --ascii).
+struct Glyph {
+    const char* unicode;
+    char ascii;
+};
+
 // The only class that talks to the terminal library (ncurses / PDCurses).
 // Everything else draws through this interface, so the library can be swapped.
 class Renderer {
 public:
-    bool init(std::string& error);
+    bool init(bool asciiOnly, std::string& error);
     void shutdown();
 
     int pollKey();
     int cols() const;
     int rows() const;
+    bool unicode() const { return unicode_; }
 
     void beginFrame();   // clear the back buffer
     void endFrame();     // push only the changed cells to the terminal (no flicker)
@@ -36,9 +44,14 @@ public:
     void drawRoom(const Room& room, int ox, int oy, int frame);
     void drawSprite(int x, int y, const std::vector<std::string>& lines, Color color, bool bold = true);
     void drawChar(int x, int y, char ch, Color color, bool bold = false);
+    void drawGlyph(int x, int y, const Glyph& g, Color color, bool bold = false);
     void drawText(int x, int y, const std::string& text, Color color, bool bold = false);
-    void drawPanel(int x, int y, int w, int h, Color border);
+    void drawBox(int x, int y, int w, int h, Color border, bool fill);
+    void drawPanel(int x, int y, int w, int h, Color border) { drawBox(x, y, w, h, border, true); }
 
 private:
+    Glyph tileGlyph(const Room& room, int tx, int ty, int frame, Color& color, bool& bold) const;
+
     bool ready_ = false;
+    bool unicode_ = false;
 };

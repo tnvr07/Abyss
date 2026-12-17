@@ -203,6 +203,6 @@ std::vector<std::string> Player::sprite() const { return {"@"}; }
 
 Color Player::color() const {
     if (invuln_ > 0 && (invuln_ / 3) % 2 == 0) return Color::PlayerHurt;
-    if (dashing()) return Color::DashOrb;
+    if (dashing()) return Color::Energy;
     return Color::Player;
 }

@@ -18,9 +18,16 @@ inline Rect shrink(const Rect& r, float by) {
 
 // Logical colours. Renderer maps them to the terminal's palette.
 enum class Color {
-    Default, Wall, Platform, Player, PlayerHurt, Enemy, Bat, Boss, BossAlert,
-    Spike, Veil, Checkpoint, Heart, DashOrb, JumpOrb, Hud, HudDim, Slash, Knife,
-    Title, Warn
+    Default,
+    // world
+    Wall, Floor, Door, Column, Machine, MachineFill, DebrisOrange, DebrisPurple, Spike, Veil,
+    // highlighted cells (dark symbol on a coloured background)
+    Checkpoint, DashOrb, JumpOrb,
+    Heart,
+    // creatures and effects
+    Player, PlayerHurt, Energy, Enemy, Bat, Boss, BossAlert, Slash, Knife,
+    // interface
+    Hud, HudDim, Title, Warn
 };
 
 // Shared base for everything that moves: Player, Enemy (and its subclasses), Projectile.

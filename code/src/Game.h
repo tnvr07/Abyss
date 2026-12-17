@@ -25,7 +25,7 @@
 //   5. draw              (Renderer, Hud)
 class Game {
 public:
-    Game(std::string dataDir, std::string savePath, bool freshStart);
+    Game(std::string dataDir, std::string savePath, bool freshStart, bool asciiOnly);
     int run();
 
 private:
@@ -75,6 +75,7 @@ private:
     Screen screen_ = Screen::Title;
     bool running_ = true;
     bool freshStart_ = false;
+    bool asciiOnly_ = false;
     bool continued_ = false;
     bool onCheckpointLastFrame_ = false;
     int frame_ = 0;

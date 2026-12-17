@@ -3,19 +3,24 @@
 #include <string>
 #include <vector>
 
-// Tile characters used in the map files (maps/*.txt).
+// Tile characters used in the map files (maps/*.txt). See README.md for a picture of each.
 namespace tiles {
-constexpr char Empty = ' ';
+constexpr char Void = ' ';        // solid rock between chambers (drawn black)
+constexpr char Air = '.';         // open space inside a chamber (drawn as dim dots)
 constexpr char Wall = '#';
-constexpr char Platform = '=';
+constexpr char Bridge = '=';      // solid walkway, drawn as a bridge
+constexpr char Machine = 'm';     // solid machinery, drawn as a box-drawing block
+constexpr char Column = '|';      // background column (you pass in front of it)
+constexpr char Debris = ',';      // background rubble
+constexpr char Door = '+';        // open doorway
 constexpr char Spike = '^';
 constexpr char Veil = 'B';        // solid unless the player is dashing
 constexpr char Checkpoint = 'C';
 constexpr char DashOrb = 'd';
 constexpr char JumpOrb = 'j';
-constexpr char Heart = '+';
+constexpr char Heart = 'h';
 
-inline bool isSolid(char c) { return c == Wall || c == Platform; }
+inline bool isSolid(char c) { return c == Wall || c == Bridge || c == Machine || c == Void; }
 inline bool isPickup(char c) { return c == DashOrb || c == JumpOrb || c == Heart; }
 }  // namespace tiles
 
@@ -40,7 +45,7 @@ public:
     int height() const { return height_; }
 
     bool inside(int tx, int ty) const;
-    char at(int tx, int ty) const;  // ' ' outside the grid
+    char at(int tx, int ty) const;  // Void outside the grid
     void clearTile(int tx, int ty);  // e.g. once a pickup is collected
     bool findSpawn(char kind, int& tx, int& ty) const;
     const std::vector<SpawnPoint>& spawns() const { return spawns_; }
