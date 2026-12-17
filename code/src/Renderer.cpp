@@ -412,7 +412,7 @@ void Renderer::drawBox(int x, int y, int w, int h, Color border, bool fill) {
 // ---------------------------------------------------------------- the room
 
 // Picks the symbol for one map tile. Bridges, machines and columns look at their
-// neighbours so they join up into shapes (┌─┐, ╞■═■╡, ╤║║), like a roguelike map.
+// neighbours so they join up into shapes (┌─┐, ╞═══╡, ╤║║), like a roguelike map.
 Glyph Renderer::tileGlyph(const Room& room, int tx, int ty, int frame, Color& color, bool& bold) const {
     char c = room.at(tx, ty);
     auto is = [&](int x, int y, char t) { return room.at(x, y) == t; };
@@ -452,13 +452,10 @@ Glyph Renderer::tileGlyph(const Room& room, int tx, int ty, int frame, Color& co
 
         case tiles::Bridge: {
             color = Color::Machine;
-            bool l = is(tx - 1, ty, tiles::Bridge), r = is(tx + 1, ty, tiles::Bridge);
-            if (!l) return BRIDGE_L;
-            if (!r) return BRIDGE_R;
-            if (tx % 2 == 0) {
-                color = Color::MachineFill;
-                return BLOCK;
-            }
+            // Use one double-line baseline across the span, independent of map X.
+            const bool left = is(tx - 1, ty, tiles::Bridge);
+            const bool right = is(tx + 1, ty, tiles::Bridge);
+            if (left != right) return left ? BRIDGE_R : BRIDGE_L;
             return BRIDGE_LINK;
         }
 

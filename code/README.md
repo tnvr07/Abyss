@@ -120,7 +120,7 @@ The game turns simple map letters into joined-up symbols:
 | ` ` (space) | nothing | solid rock |
 | `#` | connected lines (`#` in ASCII) | solid rock wall |
 | `+` | orange `+` | doorway |
-| `=` | `╞■═■═╡` | bridge you can stand on |
+| `=` | `╞════╡` | bridge you can stand on |
 | `m` | `┌──┐ │■ ■│ └──┘` | machinery block you can stand on (any rectangle) |
 | `\|` | tinted `╤ ║ ■` | background column (you walk in front of it) |
 | `,` `"` `*` | `[ % ×`  `♣`  `♦` | background rubble, fungus, crystals |
