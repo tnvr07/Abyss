@@ -54,7 +54,7 @@ public:
     void drawPanel(int x, int y, int w, int h, Color border) { drawBox(x, y, w, h, border, true); }
 
 private:
-    Glyph tileGlyph(const Room& room, int tx, int ty, int frame, int zone, Color& color, bool& bold) const;
+    Glyph tileGlyph(const Room& room, int tx, int ty, int frame, Color& color, bool& bold) const;
 
     RgbScreen screen_;
     bool rgb_ = false;

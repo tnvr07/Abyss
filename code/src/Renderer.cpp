@@ -124,15 +124,12 @@ const Glyph DEBRIS[4] = {{"[", '['}, {"%", '%'}, {"\u00D7", 'x'}, {"[", '['}};
 
 // The mask is N=1, E=2, S=4, W=8. Single-ended runs continue straight
 // to the edge of their last tile. A lone block (e.g. over a veil) gets a brace.
-Glyph wallGlyph(const Room& room, int x, int y, int zone) {
-    constexpr const char* strokes[][16] = {
-        //   0    N    E    NE   S    NS   ES   NES  W    NW   EW   NEW  SW   NSW  ESW  NESW
-        { "╳", "│", "─", "╰", "│", "│", "╭", "├", "─", "╯", "─", "┴", "╮", "┤", "┬", "┼" },
-        { "╳", "│", "─", "└", "│", "│", "┌", "├", "─", "┘", "─", "┴", "┐", "┤", "┬", "┼" },
-        { "╳", "║", "═", "╚", "║", "║", "╔", "╠", "═", "╝", "═", "╩", "╗", "╣", "╦", "╬" },
-        { "╳", "┃", "━", "┗", "┃", "┃", "┏", "┣", "━", "┛", "━", "┻", "┓", "┫", "┳", "╋" },
+Glyph wallGlyph(const Room& room, int x, int y) {
+    // All rooms share heavy outlines. Use light strokes for scenery.
+    constexpr const char* strokes[16] = {
+        // 0    N    E    NE   S    NS   ES   NES  W    NW   EW   NEW  SW   NSW  ESW  NESW
+        "╳", "┃", "━", "┗", "┃", "┃", "┏", "┣", "━", "┛", "━", "┻", "┓", "┫", "┳", "╋"
     };
-    constexpr int style[] = {0, 1, 2, 3, 0};
     auto exposed = [&](int px, int py) {
         char tile = room.at(px, py);
         return tile != tiles::Wall && tile != tiles::Void;
@@ -145,7 +142,7 @@ Glyph wallGlyph(const Room& room, int x, int y, int zone) {
                exposed(x + dx + dy, y + dy - dx) || exposed(x + dx - dy, y + dy + dx);
     };
     const int mask = link(0,-1) | (link(1,0) << 1) | (link(0,1) << 2) | (link(-1,0) << 3);
-    return {strokes[style[zone]][mask], '#'};
+    return {strokes[mask], '#'};
 }
 
 // Detail is always in the background. Keep interactive glyphs exclusive to
@@ -416,14 +413,14 @@ void Renderer::drawBox(int x, int y, int w, int h, Color border, bool fill) {
 
 // Picks the symbol for one map tile. Bridges, machines and columns look at their
 // neighbours so they join up into shapes (┌─┐, ╞■═■╡, ╤║║), like a roguelike map.
-Glyph Renderer::tileGlyph(const Room& room, int tx, int ty, int frame, int zone, Color& color, bool& bold) const {
+Glyph Renderer::tileGlyph(const Room& room, int tx, int ty, int frame, Color& color, bool& bold) const {
     char c = room.at(tx, ty);
     auto is = [&](int x, int y, char t) { return room.at(x, y) == t; };
     bold = false;
 
     switch (c) {
         case tiles::Air: color = Color::Floor; return DOT;
-        case tiles::Wall: color = Color::Wall; return wallGlyph(room, tx, ty, zone);
+        case tiles::Wall: color = Color::Wall; return wallGlyph(room, tx, ty);
         case tiles::Door: color = Color::Door; bold = true; return DOOR;
         case tiles::Spike: color = Color::Spike; return SPIKE;
         case tiles::Veil: color = Color::Veil; return (frame / 4) % 2 ? VEIL_A : VEIL_B;
@@ -509,7 +506,7 @@ void Renderer::drawRoom(const Room& room, int ox, int oy, int camX, int camY,
             }
             Color color = Color::Default;
             bool bold = false, motif = false;
-            Glyph g = tileGlyph(room,tx,ty,frame,lights.zone,color,bold);
+            Glyph g = tileGlyph(room, tx, ty, frame, color, bold);
             if (tile == tiles::Air) g = detail(room,lights.zone,tx,ty,motif);
             if (!rgb_) {
                 if (COLORS >= 256 && COLOR_PAIRS > COLOR_COUNT + 4 && !motif) {
