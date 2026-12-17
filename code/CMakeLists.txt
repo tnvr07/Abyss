@@ -1,0 +1,54 @@
+cmake_minimum_required(VERSION 3.16)
+project(Abyss VERSION 0.1.0 LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)   # lets VS Code's C++ extension find headers
+
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+    set(CMAKE_BUILD_TYPE Debug)
+endif()
+
+# ncurses on Linux/macOS, PDCurses (or ncurses from MSYS2) on Windows.
+if(NOT WIN32)
+    set(CURSES_NEED_NCURSES TRUE)
+endif()
+find_package(Curses REQUIRED)
+
+add_executable(abyss
+    src/main.cpp
+    src/Game.cpp
+    src/Renderer.cpp
+    src/InputHandler.cpp
+    src/CollisionSystem.cpp
+    src/Player.cpp
+    src/Enemy.cpp
+    src/Room.cpp
+    src/SaveManager.cpp
+)
+
+target_include_directories(abyss PRIVATE ${CURSES_INCLUDE_DIRS})
+target_link_libraries(abyss PRIVATE ${CURSES_LIBRARIES})
+
+# The game finds its maps here, so it runs from any folder.
+target_compile_definitions(abyss PRIVATE ABYSS_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/maps")
+
+if(MSVC)
+    target_compile_options(abyss PRIVATE /W4)
+else()
+    target_compile_options(abyss PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+
+# Headless tests for physics, ability gates and saving (no terminal needed).
+enable_testing()
+add_executable(physics_test
+    tests/physics_test.cpp
+    src/CollisionSystem.cpp
+    src/Player.cpp
+    src/Enemy.cpp
+    src/Room.cpp
+    src/SaveManager.cpp
+)
+target_compile_definitions(physics_test PRIVATE ABYSS_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/maps")
+add_test(NAME physics COMMAND physics_test)
