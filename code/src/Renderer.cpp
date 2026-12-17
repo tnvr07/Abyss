@@ -98,8 +98,8 @@ void Renderer::beginFrame() { erase(); }
 void Renderer::endFrame() { refresh(); }
 
 void Renderer::drawRoom(const Room& room, int ox, int oy, int frame) {
-    for (int ty = 0; ty < room.height; ++ty) {
-        for (int tx = 0; tx < room.width; ++tx) {
+    for (int ty = 0; ty < room.height(); ++ty) {
+        for (int tx = 0; tx < room.width(); ++tx) {
             char c = room.at(tx, ty);
             int sx = ox + tx, sy = oy + ty;
             switch (c) {

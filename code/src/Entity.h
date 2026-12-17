@@ -23,33 +23,77 @@ enum class Color {
     Title, Warn
 };
 
-// Shared base for everything that moves: Player, Enemy and its subclasses.
+// Shared base for everything that moves: Player, Enemy (and its subclasses), Projectile.
+// Its data is protected: other classes read it through getters and change it only
+// through the small set of methods below.
 class Entity {
 public:
     virtual ~Entity() = default;
 
-    float x = 0, y = 0;     // top-left corner
-    float vx = 0, vy = 0;
-    float w = 1, h = 1;
-    int hp = 1, maxHp = 1;
-    int facing = 1;         // -1 left, +1 right
-    bool alive = true;
+    // ---- Position and size
+    float x() const { return x_; }
+    float y() const { return y_; }
+    float width() const { return w_; }
+    float height() const { return h_; }
+    float centerX() const { return x_ + w_ * 0.5f; }
+    float centerY() const { return y_ + h_ * 0.5f; }
+    Rect box() const { return {x_, y_, w_, h_}; }
+    void setPosition(float x, float y) {
+        x_ = x;
+        y_ = y;
+    }
 
-    // Written by CollisionSystem every step
-    bool onGround = false;
-    bool hitWall = false;
+    // ---- Motion
+    float vx() const { return vx_; }
+    float vy() const { return vy_; }
+    void setVelocity(float vx, float vy) {
+        vx_ = vx;
+        vy_ = vy;
+    }
+    int facing() const { return facing_; }
+    void setFacing(int dir) { facing_ = dir < 0 ? -1 : 1; }
 
-    // Read by CollisionSystem
-    bool usesGravity = true;
-    bool gravityPaused = false;
-    bool passesBarriers = false;  // can move through energy veils
-    bool canLeaveRoom = false;    // open room edges are exits, not walls
+    // ---- Health
+    int hp() const { return hp_; }
+    int maxHp() const { return maxHp_; }
+    bool isAlive() const { return alive_; }
 
-    Rect box() const { return {x, y, w, h}; }
-    float centerX() const { return x + w * 0.5f; }
-    float centerY() const { return y + h * 0.5f; }
+    // ---- Contract with CollisionSystem: it reads these rules...
+    bool feelsGravity() const { return usesGravity_ && !gravityPaused_; }
+    bool passesBarriers() const { return passesBarriers_; }
+    bool canLeaveRoom() const { return canLeaveRoom_; }
+    // ...and reports what the entity touched during the last step.
+    bool onGround() const { return onGround_; }
+    bool hitWall() const { return hitWall_; }
+    void setContacts(bool ground, bool wall) {
+        onGround_ = ground;
+        hitWall_ = wall;
+    }
 
-    // One string per row; spaces are transparent.
+    // ---- Drawing: one string per row (spaces are transparent) and a colour.
     virtual std::vector<std::string> sprite() const = 0;
     virtual Color color() const = 0;
+
+protected:
+    void loseHealth(int amount) {
+        hp_ -= amount;
+        if (hp_ <= 0) {
+            hp_ = 0;
+            alive_ = false;
+        }
+    }
+
+    float x_ = 0, y_ = 0;
+    float vx_ = 0, vy_ = 0;
+    float w_ = 1, h_ = 1;
+    int hp_ = 1, maxHp_ = 1;
+    int facing_ = 1;            // -1 left, +1 right
+    bool alive_ = true;
+
+    bool onGround_ = false;
+    bool hitWall_ = false;
+    bool usesGravity_ = true;
+    bool gravityPaused_ = false;
+    bool passesBarriers_ = false;  // can move through energy veils
+    bool canLeaveRoom_ = false;    // open room edges are exits, not walls
 };

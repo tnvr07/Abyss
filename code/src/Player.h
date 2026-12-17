@@ -1,49 +1,76 @@
 #pragma once
 
+#include <optional>
+
 #include "Entity.h"
 #include "InputHandler.h"
+#include "Projectile.h"
 
-// Holds health, energy, abilities and the player's move/attack state.
+// Holds health, energy, abilities and the player's movement and attack state.
+// All of it is private: the rest of the game asks the Player to do things
+// (take a hit, spend energy, unlock an ability) instead of editing its data.
 class Player : public Entity {
 public:
+    enum class HealResult { Healed, AlreadyFull, NotEnoughEnergy };
+
     Player();
 
-    // Step 2 of the game loop: turn this frame's input into intentions and velocity.
-    void applyInput(const FrameInput& in);
-    // End of frame: count down timers. A dash that would end inside a veil is extended.
-    void tickTimers(bool insideVeil);
+    // ---- Game loop
+    void applyInput(const FrameInput& in);    // step 2: intentions and velocity
+    void tickTimers(bool insideVeil);         // end of frame (a dash never ends inside a veil)
 
-    bool dashing() const { return dashTimer > 0; }
+    // ---- Placement
+    void placeAt(float x, float y);           // entering a room
+    void respawnAt(float x, float y);         // after death: full health, brief invulnerability
+    void rememberSafeSpot();                  // last solid footing...
+    void returnToSafeSpot();                  // ...where spikes send you back to
+
+    // ---- Combat
+    bool dashing() const { return dashTimer_ > 0; }
     bool attackActive() const;
+    bool isDownAttack() const { return downAttack_; }
+    bool isHeavyAttack() const { return heavy_; }
+    int attackDamage() const { return heavy_ ? 2 : 1; }
     Rect attackBox() const;
-    void bounce();                              // pogo off an enemy or spikes
-    bool hurt(int damage, float fromX);         // false while invulnerable or dashing
-    void resetMotion();
+    void bounce();                            // pogo off an enemy or spikes
+    bool takeHit(int damage, float fromX);    // false while invulnerable or dashing
+    bool touchSpikes();                       // true if it cost health
+
+    // ---- Resources
+    int energy() const { return energy_; }
+    int maxEnergy() const;
+    void gainEnergy(int amount);
+    std::optional<Projectile> throwKnife();   // empty if there isn't enough energy
+    HealResult tryHeal();
+    void restoreHealth() { hp_ = maxHp_; }
+
+    // ---- Abilities and upgrades
+    bool hasDash() const { return hasDash_; }
+    bool hasDoubleJump() const { return hasDoubleJump_; }
+    void unlockDash() { hasDash_ = true; }
+    void unlockDoubleJump() { hasDoubleJump_ = true; }
+    void setMaxHp(int value);
+    void addHeartVessel();                    // +1 max HP and a full heal
 
     std::vector<std::string> sprite() const override;
     Color color() const override;
 
-    // Abilities and resources
-    bool hasDash = false;
-    bool hasDoubleJump = false;
-    int energy = 0;
-
-    // Combat state
-    bool downAttack = false;
-    bool heavy = false;
-    int attackTimer = 0;
-    int invuln = 0;
-
-    // Last place the player stood safely (spikes send you back here)
-    float safeX = 0, safeY = 0;
-
 private:
     void steer(int dir);
+    void resetMotion();
 
-    int moveDir = 0, moveHold = 0, downAim = 0;
-    int coyote = 0, airJumps = 0;
-    bool airDashUsed = false;
-    int dashTimer = 0, dashCooldown = 0;
-    int attackCooldown = 0, combo = 0, comboWindow = 0;
-    int knockTimer = 0;
+    bool hasDash_ = false;
+    bool hasDoubleJump_ = false;
+    int energy_ = 0;
+
+    int moveDir_ = 0, moveHold_ = 0, downAim_ = 0;
+    int coyote_ = 0, airJumps_ = 0;
+    bool airDashUsed_ = false;
+    int dashTimer_ = 0, dashCooldown_ = 0;
+
+    bool downAttack_ = false, heavy_ = false;
+    int attackTimer_ = 0, attackCooldown_ = 0, combo_ = 0, comboWindow_ = 0;
+    int invuln_ = 0, knockTimer_ = 0;
+
+    float safeX_ = 0, safeY_ = 0;
 };

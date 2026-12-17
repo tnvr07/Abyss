@@ -24,6 +24,9 @@ add_executable(abyss
     src/CollisionSystem.cpp
     src/Player.cpp
     src/Enemy.cpp
+    src/Projectile.cpp
+    src/CombatSystem.cpp
+    src/Hud.cpp
     src/Room.cpp
     src/SaveManager.cpp
 )
@@ -47,6 +50,8 @@ add_executable(physics_test
     src/CollisionSystem.cpp
     src/Player.cpp
     src/Enemy.cpp
+    src/Projectile.cpp
+    src/CombatSystem.cpp
     src/Room.cpp
     src/SaveManager.cpp
 )

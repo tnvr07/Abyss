@@ -6,25 +6,23 @@
 #include <vector>
 
 #include "CollisionSystem.h"
+#include "CombatSystem.h"
 #include "Enemy.h"
+#include "Hud.h"
 #include "InputHandler.h"
 #include "Player.h"
+#include "Projectile.h"
 #include "Renderer.h"
 #include "Room.h"
 #include "SaveManager.h"
 
-struct Knife {
-    float x, y, vx;
-    int life;
-    bool alive = true;
-};
-
-// Owns the world and runs the game loop. Each frame does the same five steps:
+// Owns the world and runs the game loop. It coordinates the other classes but
+// leaves the actual work to them. Each frame does the same five steps:
 //   1. read input        (InputHandler)
 //   2. update entities   (Player, Enemy)
 //   3. gravity/collision (CollisionSystem)
-//   4. rooms, hazards, pickups, checkpoints, combat (Player, SaveManager)
-//   5. draw              (Renderer)
+//   4. rooms, hazards, pickups, checkpoints (Game, Player, SaveManager) and fights (CombatSystem)
+//   5. draw              (Renderer, Hud)
 class Game {
 public:
     Game(std::string dataDir, std::string savePath, bool freshStart);
@@ -33,37 +31,37 @@ public:
 private:
     enum class Screen { Title, Playing, Map, Dead, Victory };
 
+    // ---- Setup and rooms
     bool loadWorld(std::string& error);
     void startOrContinue();
     void loadRoom(const std::string& id);
     void enterRoom(const std::string& id, char entryMarker);
-    void placePlayer(float x, float y);
     void spawnEnemies();
-
-    void tick(const FrameInput& in);
-    void updateKnives();
-    void updateWorld();
-    void handleTiles();
-    void resolveCombat();
-    void rest(int tx, int ty);
-    void throwKnife();
-    void heal();
-    void respawnAtCheckpoint();
-    void say(const std::string& text, int frames = 120);
     std::string pickupId(int tx, int ty) const;
     std::string roomName(const std::string& id) const;
 
+    // ---- One frame of play
+    void tick(const FrameInput& in);
+    bool changeRoomIfAtEdge();
+    void handleHazards();
+    void handlePickups();
+    void handleCheckpoints();
+    void hintAtVeil();
+    void rest(int tx, int ty);
+    void useEnergy(const FrameInput& in);
+    void respawnAtCheckpoint();
+
+    // ---- Drawing
     void draw();
-    void drawTitle();
-    void drawPlay();
-    void drawHud(int ox);
-    void drawMapOverlay();
-    void drawCenteredPanel(const std::vector<std::string>& lines, Color color);
+    void drawWorld(int ox, int oy);
+    std::vector<Hud::MapRoom> mapRooms() const;
 
     std::string dataDir_;
     Renderer renderer_;
     InputHandler input_;
     CollisionSystem physics_;
+    CombatSystem combat_;
+    Hud hud_;
     SaveManager saves_;
     Progress progress_;
 
@@ -72,7 +70,7 @@ private:
     Room room_;                             // the live copy of the current room
     Player player_;
     std::vector<std::unique_ptr<Enemy>> enemies_;
-    std::vector<Knife> knives_;
+    std::vector<Projectile> projectiles_;
 
     Screen screen_ = Screen::Title;
     bool running_ = true;
@@ -82,6 +80,4 @@ private:
     int frame_ = 0;
     int deathTimer_ = 0;
     int veilHintCooldown_ = 0;
-    std::string message_;
-    int messageTimer_ = 0;
 };

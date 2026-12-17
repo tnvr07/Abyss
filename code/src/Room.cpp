@@ -16,10 +16,12 @@ bool Room::load(const std::string& path, const std::string& roomId, std::string&
         return false;
     }
 
-    id = roomId;
-    name = roomId;
-    grid.clear();
-    spawns.clear();
+    id_ = roomId;
+    name_ = roomId;
+    left_.clear();
+    right_.clear();
+    grid_.clear();
+    spawns_.clear();
 
     std::string line;
     while (std::getline(in, line)) {
@@ -29,32 +31,32 @@ bool Room::load(const std::string& path, const std::string& roomId, std::string&
             if (eq == std::string::npos) continue;
             std::string key = line.substr(1, eq - 1);
             std::string value = line.substr(eq + 1);
-            if (key == "name") name = value;
-            else if (key == "left") left = value;
-            else if (key == "right") right = value;
+            if (key == "name") name_ = value;
+            else if (key == "left") left_ = value;
+            else if (key == "right") right_ = value;
             continue;
         }
-        grid.push_back(line);
+        grid_.push_back(line);
     }
-    while (!grid.empty() && grid.back().empty()) grid.pop_back();
+    while (!grid_.empty() && grid_.back().empty()) grid_.pop_back();
 
-    if (grid.empty()) {
+    if (grid_.empty()) {
         error = "Map file has no rows: " + path;
         return false;
     }
 
-    height = static_cast<int>(grid.size());
-    width = 0;
-    for (const auto& row : grid) width = std::max(width, static_cast<int>(row.size()));
+    height_ = static_cast<int>(grid_.size());
+    width_ = 0;
+    for (const auto& row : grid_) width_ = std::max(width_, static_cast<int>(row.size()));
     // Editors often strip trailing spaces, so pad every row back to full width.
-    for (auto& row : grid) row.resize(width, tiles::Empty);
+    for (auto& row : grid_) row.resize(width_, tiles::Empty);
 
-    for (int ty = 0; ty < height; ++ty) {
-        for (int tx = 0; tx < width; ++tx) {
-            char c = grid[ty][tx];
+    for (int ty = 0; ty < height_; ++ty) {
+        for (int tx = 0; tx < width_; ++tx) {
+            char c = grid_[ty][tx];
             if (isSpawnMarker(c)) {
-                spawns.push_back({c, tx, ty});
-                grid[ty][tx] = tiles::Empty;
+                spawns_.push_back({c, tx, ty});
+                grid_[ty][tx] = tiles::Empty;
             }
         }
     }
@@ -62,19 +64,19 @@ bool Room::load(const std::string& path, const std::string& roomId, std::string&
 }
 
 bool Room::inside(int tx, int ty) const {
-    return tx >= 0 && ty >= 0 && tx < width && ty < height;
+    return tx >= 0 && ty >= 0 && tx < width_ && ty < height_;
 }
 
 char Room::at(int tx, int ty) const {
-    return inside(tx, ty) ? grid[ty][tx] : tiles::Empty;
+    return inside(tx, ty) ? grid_[ty][tx] : tiles::Empty;
 }
 
-void Room::set(int tx, int ty, char c) {
-    if (inside(tx, ty)) grid[ty][tx] = c;
+void Room::clearTile(int tx, int ty) {
+    if (inside(tx, ty)) grid_[ty][tx] = tiles::Empty;
 }
 
 bool Room::findSpawn(char kind, int& tx, int& ty) const {
-    for (const auto& s : spawns) {
+    for (const auto& s : spawns_) {
         if (s.kind == kind) {
             tx = s.x;
             ty = s.y;

@@ -48,20 +48,34 @@ Backtrack to the Sunken Gate with Double Jump to collect the heart vessel.
 
 ## How the code maps to the proposal
 
-Every frame runs the five steps from the proposal's game loop (`Game::run` / `Game::tick`):
+Every frame runs the five steps from the proposal's game loop (`Game::tick`):
 
 1. **Read input:** `InputHandler` (non-blocking, so the loop stays at 30 updates per second)
 2. **Update the player and enemies:** `Player::applyInput`, `Enemy::think`
 3. **Apply gravity and collisions:** `CollisionSystem::step`
-4. **Handle rooms, hazards, pickups, checkpoints and combat:** `Game::updateWorld`, `SaveManager`
-5. **Draw:** `Renderer`, the only file that includes curses
+4. **Handle rooms, hazards, pickups and checkpoints:** `Game`, `Player`, `SaveManager`; fights are settled by `CombatSystem`
+5. **Draw:** `Renderer` (the only file that includes curses) and `Hud`
+
+### Object-oriented design
+
+| Principle | Where it shows |
+|---|---|
+| **Encapsulation** | All class data is `private` or `protected`. Other classes ask an object to act (`player.takeHit()`, `player.throwKnife()`, `room.clearTile()`) instead of editing its fields. |
+| **Inheritance** | `Entity` → `Player`, `Projectile`, `Enemy`; `Enemy` → `PatrolEnemy`, `ChaserEnemy`, `Boss`. |
+| **Polymorphism** | `Game` holds a list of `Enemy` pointers and calls `think()`, `sprite()`, `color()`, `isBoss()`, `showsHealthBar()` without knowing the kind of enemy. |
+| **Abstraction** | `Renderer` hides ncurses/PDCurses; `InputHandler` turns raw keys into actions; `CollisionSystem` hides the tile maths. |
+
+Plain `struct`s are used only for simple data with no behaviour: `Rect`, `FrameInput`, `SpawnPoint`, `Progress` (save data) and `Hud::MapRoom`.
 
 ```
 src/
-  Entity.h               shared base: position, velocity, health, sprite
-  Player.*               abilities, energy, combos, dash, down strike
-  Enemy.*                Enemy base + PatrolEnemy, ChaserEnemy, Boss
+  Entity.h               shared base: position, velocity, health, sprite (protected data, public methods)
+  Player.*               abilities, energy, combos, dash, down strike, damage and healing
+  Enemy.*                Enemy base + PatrolEnemy, ChaserEnemy, Boss (state machine)
+  Projectile.*           thrown knives
   CollisionSystem.*      gravity, tile collisions (sub-stepped so a dash never tunnels)
+  CombatSystem.*         sword hits, bounces, knives, contact damage, rewards
+  Hud.*                  status bar, messages, map screen, title, pop-up panels
   Renderer.*             ncurses wrapper; colours, room, sprites, panels
   InputHandler.*         raw keys -> game actions
   SaveManager.*          checkpoint progress as key=value text
@@ -69,7 +83,7 @@ src/
   Game.*                 owns the world and runs the loop
   Tuning.h               every gameplay number in one place
 maps/room1..4.txt        the rooms, editable in any text editor
-tests/physics_test.cpp   jump heights, ability gates, boss patterns, saving
+tests/physics_test.cpp   27 checks: jumps, ability gates, enemies, boss, combat, energy, saving
 ```
 
 ## Editing rooms

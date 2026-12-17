@@ -5,130 +5,204 @@
 #include "Tuning.h"
 
 Player::Player() {
-    w = 1;
-    h = 1;
-    hp = maxHp = tune::START_HP;
-    canLeaveRoom = true;
+    w_ = 1;
+    h_ = 1;
+    hp_ = maxHp_ = tune::START_HP;
+    canLeaveRoom_ = true;
 }
+
+// ------------------------------------------------------------------ game loop
 
 void Player::steer(int dir) {
     // A repeat of the same key while still moving keeps the hold short;
     // a fresh press holds longer to bridge the terminal's key-repeat delay.
-    moveHold = (moveDir == dir && moveHold > 0) ? tune::MOVE_HOLD_REPEAT : tune::MOVE_HOLD_FIRST;
-    moveDir = dir;
-    if (!dashing()) facing = dir;
+    moveHold_ = (moveDir_ == dir && moveHold_ > 0) ? tune::MOVE_HOLD_REPEAT : tune::MOVE_HOLD_FIRST;
+    moveDir_ = dir;
+    if (!dashing()) facing_ = dir;
 }
 
 void Player::applyInput(const FrameInput& in) {
     if (in.left) steer(-1);
     if (in.right) steer(+1);
     if (in.down) {
-        moveHold = 0;                      // S stops you dead...
-        downAim = tune::DOWN_AIM_FRAMES;   // ...and aims the next air attack downward
+        moveHold_ = 0;                      // S stops you dead...
+        downAim_ = tune::DOWN_AIM_FRAMES;   // ...and aims the next air attack downward
     }
 
-    if (onGround) {
-        coyote = tune::COYOTE_FRAMES;
-        airJumps = hasDoubleJump ? 1 : 0;
-        airDashUsed = false;
+    if (onGround_) {
+        coyote_ = tune::COYOTE_FRAMES;
+        airJumps_ = hasDoubleJump_ ? 1 : 0;
+        airDashUsed_ = false;
     }
 
     if (in.jump && !dashing()) {
-        if (onGround || coyote > 0) {
-            vy = -tune::JUMP_SPEED;
-            coyote = 0;
-        } else if (airJumps > 0) {
-            vy = -tune::JUMP_SPEED;
-            --airJumps;
+        if (onGround_ || coyote_ > 0) {
+            vy_ = -tune::JUMP_SPEED;
+            coyote_ = 0;
+        } else if (airJumps_ > 0) {
+            vy_ = -tune::JUMP_SPEED;
+            --airJumps_;
         }
     }
 
-    if (in.dash && hasDash && dashCooldown == 0 && !dashing() && (onGround || !airDashUsed)) {
-        dashTimer = tune::DASH_FRAMES;
-        dashCooldown = tune::DASH_COOLDOWN;
-        if (!onGround) airDashUsed = true;
+    if (in.dash && hasDash_ && dashCooldown_ == 0 && !dashing() && (onGround_ || !airDashUsed_)) {
+        dashTimer_ = tune::DASH_FRAMES;
+        dashCooldown_ = tune::DASH_COOLDOWN;
+        if (!onGround_) airDashUsed_ = true;
     }
 
-    if (in.attack && attackCooldown == 0 && !dashing()) {
-        downAttack = !onGround && downAim > 0;
-        combo = (comboWindow > 0 && !downAttack) ? combo + 1 : 1;
-        heavy = combo == 3;                 // third hit of a combo is a heavy strike
-        attackTimer = tune::ATTACK_FRAMES;
-        attackCooldown = heavy ? tune::HEAVY_COOLDOWN : tune::ATTACK_COOLDOWN;
-        comboWindow = 0;
+    if (in.attack && attackCooldown_ == 0 && !dashing()) {
+        downAttack_ = !onGround_ && downAim_ > 0;
+        combo_ = (comboWindow_ > 0 && !downAttack_) ? combo_ + 1 : 1;
+        heavy_ = combo_ == 3;                 // third hit of a combo is a heavy strike
+        attackTimer_ = tune::ATTACK_FRAMES;
+        attackCooldown_ = heavy_ ? tune::HEAVY_COOLDOWN : tune::ATTACK_COOLDOWN;
+        comboWindow_ = 0;
     }
 
-    gravityPaused = dashing();
-    passesBarriers = dashing();
+    gravityPaused_ = dashing();
+    passesBarriers_ = dashing();
     if (dashing()) {
-        vx = facing * tune::DASH_SPEED;
-        vy = 0;
-    } else if (knockTimer == 0) {
-        vx = moveHold > 0 ? moveDir * tune::RUN_SPEED : 0.0f;
+        vx_ = facing_ * tune::DASH_SPEED;
+        vy_ = 0;
+    } else if (knockTimer_ == 0) {
+        vx_ = moveHold_ > 0 ? moveDir_ * tune::RUN_SPEED : 0.0f;
     }
 }
 
 void Player::tickTimers(bool insideVeil) {
-    if (moveHold > 0) --moveHold;
-    if (downAim > 0) --downAim;
-    if (coyote > 0 && !onGround) --coyote;
-    if (dashTimer > 0 && !(dashTimer == 1 && insideVeil)) --dashTimer;
-    if (dashCooldown > 0) --dashCooldown;
-    if (attackTimer > 0) {
-        if (--attackTimer == 0) {
-            comboWindow = heavy ? 0 : tune::COMBO_WINDOW;
-            if (heavy) combo = 0;
+    if (moveHold_ > 0) --moveHold_;
+    if (downAim_ > 0) --downAim_;
+    if (coyote_ > 0 && !onGround_) --coyote_;
+    if (dashTimer_ > 0 && !(dashTimer_ == 1 && insideVeil)) --dashTimer_;
+    if (dashCooldown_ > 0) --dashCooldown_;
+    if (attackTimer_ > 0) {
+        if (--attackTimer_ == 0) {
+            comboWindow_ = heavy_ ? 0 : tune::COMBO_WINDOW;
+            if (heavy_) combo_ = 0;
         }
-    } else if (comboWindow > 0) {
-        --comboWindow;
+    } else if (comboWindow_ > 0) {
+        --comboWindow_;
     }
-    if (attackCooldown > 0) --attackCooldown;
-    if (invuln > 0) --invuln;
-    if (knockTimer > 0) --knockTimer;
+    if (attackCooldown_ > 0) --attackCooldown_;
+    if (invuln_ > 0) --invuln_;
+    if (knockTimer_ > 0) --knockTimer_;
 }
 
+// ------------------------------------------------------------------ placement
+
+void Player::resetMotion() {
+    vx_ = vy_ = 0;
+    moveHold_ = 0;
+    dashTimer_ = 0;
+    knockTimer_ = 0;
+    attackTimer_ = 0;
+    gravityPaused_ = passesBarriers_ = false;
+}
+
+void Player::placeAt(float x, float y) {
+    setPosition(x, y);
+    safeX_ = x;
+    safeY_ = y;
+    resetMotion();
+}
+
+void Player::respawnAt(float x, float y) {
+    placeAt(x, y);
+    hp_ = maxHp_;
+    alive_ = true;
+    invuln_ = tune::PLAYER_INVULN;
+}
+
+void Player::rememberSafeSpot() {
+    safeX_ = x_;
+    safeY_ = y_;
+}
+
+void Player::returnToSafeSpot() {
+    setPosition(safeX_, safeY_);
+    resetMotion();
+}
+
+// ------------------------------------------------------------------ combat
+
 bool Player::attackActive() const {
-    return attackTimer > tune::ATTACK_FRAMES - tune::ATTACK_ACTIVE;
+    return attackTimer_ > tune::ATTACK_FRAMES - tune::ATTACK_ACTIVE;
 }
 
 Rect Player::attackBox() const {
-    if (downAttack) return {x - 0.5f, y + h, w + 1.0f, 1.6f};
-    float reach = heavy ? 2.6f : 2.0f;
-    return facing > 0 ? Rect{x + w, y - 0.3f, reach, h + 0.6f}
-                      : Rect{x - reach, y - 0.3f, reach, h + 0.6f};
+    if (downAttack_) return {x_ - 0.5f, y_ + h_, w_ + 1.0f, 1.6f};
+    float reach = heavy_ ? 2.6f : 2.0f;
+    return facing_ > 0 ? Rect{x_ + w_, y_ - 0.3f, reach, h_ + 0.6f}
+                       : Rect{x_ - reach, y_ - 0.3f, reach, h_ + 0.6f};
 }
 
 void Player::bounce() {
-    vy = -tune::BOUNCE_SPEED;
-    airJumps = hasDoubleJump ? 1 : 0;
-    airDashUsed = false;
-    attackTimer = std::min(attackTimer, tune::ATTACK_FRAMES - tune::ATTACK_ACTIVE);  // one bounce per swing
+    vy_ = -tune::BOUNCE_SPEED;
+    airJumps_ = hasDoubleJump_ ? 1 : 0;
+    airDashUsed_ = false;
+    attackTimer_ = std::min(attackTimer_, tune::ATTACK_FRAMES - tune::ATTACK_ACTIVE);  // one bounce per swing
 }
 
-bool Player::hurt(int damage, float fromX) {
-    if (invuln > 0 || dashing() || !alive) return false;
-    hp -= damage;
-    invuln = tune::PLAYER_INVULN;
-    knockTimer = 8;
-    vx = (centerX() < fromX ? -1.0f : 1.0f) * 10.0f;
-    vy = -12.0f;
-    moveHold = 0;
+bool Player::takeHit(int damage, float fromX) {
+    if (invuln_ > 0 || dashing() || !alive_) return false;
+    loseHealth(damage);
+    invuln_ = tune::PLAYER_INVULN;
+    knockTimer_ = 8;
+    vx_ = (centerX() < fromX ? -1.0f : 1.0f) * 10.0f;
+    vy_ = -12.0f;
+    moveHold_ = 0;
     return true;
 }
 
-void Player::resetMotion() {
-    vx = vy = 0;
-    moveHold = 0;
-    dashTimer = 0;
-    knockTimer = 0;
-    attackTimer = 0;
-    gravityPaused = passesBarriers = false;
+bool Player::touchSpikes() {
+    if (dashing()) return false;     // a dash skims over them
+    bool hurt = false;
+    if (invuln_ == 0) {
+        loseHealth(1);
+        invuln_ = tune::PLAYER_INVULN;
+        hurt = true;
+    }
+    returnToSafeSpot();
+    return hurt;
 }
+
+// ------------------------------------------------------------------ resources
+
+int Player::maxEnergy() const { return tune::MAX_ENERGY; }
+
+void Player::gainEnergy(int amount) { energy_ = std::min(tune::MAX_ENERGY, energy_ + amount); }
+
+std::optional<Projectile> Player::throwKnife() {
+    if (energy_ < tune::KNIFE_COST) return std::nullopt;
+    energy_ -= tune::KNIFE_COST;
+    return Projectile(centerX() + facing_ * 0.6f, centerY(), facing_);
+}
+
+Player::HealResult Player::tryHeal() {
+    if (hp_ >= maxHp_) return HealResult::AlreadyFull;
+    if (energy_ < tune::HEAL_COST) return HealResult::NotEnoughEnergy;
+    energy_ -= tune::HEAL_COST;
+    hp_ += 1;
+    return HealResult::Healed;
+}
+
+void Player::setMaxHp(int value) {
+    maxHp_ = std::max(1, value);
+    hp_ = std::min(hp_, maxHp_);
+}
+
+void Player::addHeartVessel() {
+    maxHp_ += 1;
+    hp_ = maxHp_;
+}
+
+// ------------------------------------------------------------------ drawing
 
 std::vector<std::string> Player::sprite() const { return {"@"}; }
 
 Color Player::color() const {
-    if (invuln > 0 && (invuln / 3) % 2 == 0) return Color::PlayerHurt;
+    if (invuln_ > 0 && (invuln_ / 3) % 2 == 0) return Color::PlayerHurt;
     if (dashing()) return Color::DashOrb;
     return Color::Player;
 }

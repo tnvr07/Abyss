@@ -27,19 +27,29 @@ struct SpawnPoint {
     int x, y;
 };
 
+// One screen of the world, loaded from a text file.
 class Room {
 public:
     bool load(const std::string& path, const std::string& id, std::string& error);
 
+    const std::string& id() const { return id_; }
+    const std::string& name() const { return name_; }
+    const std::string& leftNeighbour() const { return left_; }
+    const std::string& rightNeighbour() const { return right_; }
+    int width() const { return width_; }
+    int height() const { return height_; }
+
     bool inside(int tx, int ty) const;
     char at(int tx, int ty) const;  // ' ' outside the grid
-    void set(int tx, int ty, char c);
+    void clearTile(int tx, int ty);  // e.g. once a pickup is collected
     bool findSpawn(char kind, int& tx, int& ty) const;
+    const std::vector<SpawnPoint>& spawns() const { return spawns_; }
 
-    std::string id;
-    std::string name;
-    std::string left, right;  // ids of neighbouring rooms, empty if none
-    int width = 0, height = 0;
-    std::vector<std::string> grid;
-    std::vector<SpawnPoint> spawns;
+private:
+    std::string id_;
+    std::string name_;
+    std::string left_, right_;  // ids of neighbouring rooms, empty if none
+    int width_ = 0, height_ = 0;
+    std::vector<std::string> grid_;
+    std::vector<SpawnPoint> spawns_;
 };
