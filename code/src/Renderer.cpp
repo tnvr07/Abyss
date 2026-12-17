@@ -6,6 +6,7 @@
 #include <curses.h>
 #ifndef _WIN32
 #include <langinfo.h>
+#include <wchar.h>
 #endif
 
 #include "Room.h"
@@ -108,7 +109,7 @@ bool utf8Locale() {
 
 // ---------------------------------------------------------------- symbols
 const Glyph DOT{".", '.'};
-const Glyph ROCK{"#", '#'}, DUST{"·", '.'}, SPECK{"'", '\''};
+const Glyph DUST{"·", '.'}, SPECK{"'", '\''};
 const Glyph DOOR{"+", '+'}, SPIKE{"^", '^'};
 const Glyph BOX_TL{"\u250C", '+'}, BOX_TR{"\u2510", '+'}, BOX_BL{"\u2514", '+'}, BOX_BR{"\u2518", '+'};
 const Glyph BOX_H{"\u2500", '-'}, BOX_V{"\u2502", '|'};
@@ -120,6 +121,32 @@ const Glyph CHECKPOINT{"\u00CE", 'I'}, DASH_ORB{"\u00BB", '>'}, JUMP_ORB{"Y", 'Y
 const Glyph WATER_A{"\u2248", '~'}, WATER_B{"~", '~'}, FUNGUS{"\u2663", '"'}, CRYSTAL{"\u2666", '*'};
 const Glyph SEAL{"\u2593", '%'}, DAYLIGHT{"\u263C", '*'};
 const Glyph DEBRIS[4] = {{"[", '['}, {"%", '%'}, {"\u00D7", 'x'}, {"[", '['}};
+
+// The mask is N=1, E=2, S=4, W=8. Single-ended runs continue straight
+// to the edge of their last tile. A lone block (e.g. over a veil) gets a brace.
+Glyph wallGlyph(const Room& room, int x, int y, int zone) {
+    constexpr const char* strokes[][16] = {
+        //   0    N    E    NE   S    NS   ES   NES  W    NW   EW   NEW  SW   NSW  ESW  NESW
+        { "╳", "│", "─", "╰", "│", "│", "╭", "├", "─", "╯", "─", "┴", "╮", "┤", "┬", "┼" },
+        { "╳", "│", "─", "└", "│", "│", "┌", "├", "─", "┘", "─", "┴", "┐", "┤", "┬", "┼" },
+        { "╳", "║", "═", "╚", "║", "║", "╔", "╠", "═", "╝", "═", "╩", "╗", "╣", "╦", "╬" },
+        { "╳", "┃", "━", "┗", "┃", "┃", "┏", "┣", "━", "┛", "━", "┻", "┓", "┫", "┳", "╋" },
+    };
+    constexpr int style[] = {0, 1, 2, 3, 0};
+    auto exposed = [&](int px, int py) {
+        char tile = room.at(px, py);
+        return tile != tiles::Wall && tile != tiles::Void;
+    };
+    // Join two wall cells only when some part of their shared run faces
+    // the room. This avoids drawing ladder rungs across two-cell-thick rock.
+    auto link = [&](int dx, int dy) {
+        if (room.at(x + dx, y + dy) != tiles::Wall) return false;
+        return exposed(x + dy, y - dx) || exposed(x - dy, y + dx) ||
+               exposed(x + dx + dy, y + dy - dx) || exposed(x + dx - dy, y + dy + dx);
+    };
+    const int mask = link(0,-1) | (link(1,0) << 1) | (link(0,1) << 2) | (link(-1,0) << 3);
+    return {strokes[style[zone]][mask], '#'};
+}
 
 // Detail is always in the background. Keep interactive glyphs exclusive to
 // their real tiles. Place ornament in world coordinates so it scrolls as rock does.
@@ -205,9 +232,9 @@ void themePairs(int zone) {
         return;
     }
     pair(Color::Default,252,16);
-    pair(Color::Wall,16,p.stone256);
+    pair(Color::Wall,p.metal256,233);
     if (COLOR_PAIRS > COLOR_COUNT + 4) {
-        init_pair(COLOR_COUNT + 1,16,p.metal256);
+        init_pair(COLOR_COUNT + 1,231,p.stone256);
         init_pair(COLOR_COUNT + 2,p.detail256,233);
         init_pair(COLOR_COUNT + 3,p.metal256,235);
         init_pair(COLOR_COUNT + 4,236,16);
@@ -257,6 +284,9 @@ art::Ink spriteInk(Color c) {
 bool Renderer::init(bool asciiOnly, std::string& error) {
     std::setlocale(LC_ALL, "");                // needed for Unicode symbols
     unicode_ = !asciiOnly && utf8Locale();
+#ifndef _WIN32
+    knightFits_ = unicode_ && ::wcwidth(L'♞') == 1;
+#endif
     if (!initscr()) {
         error = "Could not initialise the terminal.";
         return false;
@@ -353,6 +383,12 @@ void Renderer::drawText(int x, int y, const std::string& text, Color color, bool
 }
 
 void Renderer::drawSprite(int x, int y, const std::vector<std::string>& lines, Color color, bool bold) {
+    // The Husk's logical ASCII sprite stays one cell, even during hit flashes.
+    // Route the UTF-8 form through drawGlyph instead of drawing its bytes.
+    if (knightFits_ && lines.size() == 1 && lines.front() == "g") {
+        drawGlyph(x, y, {"♞", 'g'}, color, bold);
+        return;
+    }
     for (size_t row = 0; row < lines.size(); ++row)
         for (size_t col = 0; col < lines[row].size(); ++col)
             if (lines[row][col] != ' ')
@@ -380,14 +416,14 @@ void Renderer::drawBox(int x, int y, int w, int h, Color border, bool fill) {
 
 // Picks the symbol for one map tile. Bridges, machines and columns look at their
 // neighbours so they join up into shapes (┌─┐, ╞■═■╡, ╤║║), like a roguelike map.
-Glyph Renderer::tileGlyph(const Room& room, int tx, int ty, int frame, Color& color, bool& bold) const {
+Glyph Renderer::tileGlyph(const Room& room, int tx, int ty, int frame, int zone, Color& color, bool& bold) const {
     char c = room.at(tx, ty);
     auto is = [&](int x, int y, char t) { return room.at(x, y) == t; };
     bold = false;
 
     switch (c) {
         case tiles::Air: color = Color::Floor; return DOT;
-        case tiles::Wall: color = Color::Wall; return ROCK;
+        case tiles::Wall: color = Color::Wall; return wallGlyph(room, tx, ty, zone);
         case tiles::Door: color = Color::Door; bold = true; return DOOR;
         case tiles::Spike: color = Color::Spike; return SPIKE;
         case tiles::Veil: color = Color::Veil; return (frame / 4) % 2 ? VEIL_A : VEIL_B;
@@ -473,7 +509,7 @@ void Renderer::drawRoom(const Room& room, int ox, int oy, int camX, int camY,
             }
             Color color = Color::Default;
             bool bold = false, motif = false;
-            Glyph g = tileGlyph(room,tx,ty,frame,color,bold);
+            Glyph g = tileGlyph(room,tx,ty,frame,lights.zone,color,bold);
             if (tile == tiles::Air) g = detail(room,lights.zone,tx,ty,motif);
             if (!rgb_) {
                 if (COLORS >= 256 && COLOR_PAIRS > COLOR_COUNT + 4 && !motif) {

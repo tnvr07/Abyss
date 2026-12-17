@@ -102,7 +102,9 @@ public:
                 const int shade = mix(p.rock,stone,.66f);
                 int wall = mix(0x040410,shade,.74f + .11f*wave + .4f*glow);
                 if (ledge) wall = mix(wall,p.edge,.30f);
-                return {mix(0x010107,wall,.22f),wall};
+                // Tinted line over a dark bed. Lit edges and footholds read brighter.
+                int line = mix(wall, p.edge, ledge ? .68f : .43f);
+                return {mix(line, light.tint, .70f * glow), mix(0x030307, wall, .36f)};
             }
             case tiles::Machine: return {metal,mix(p.rock,stone,.36f)};
             case tiles::Bridge:  return {metal,mix(p.rock,stone,.24f)};

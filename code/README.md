@@ -108,7 +108,7 @@ tools/generate_maps.py   optional: regenerates maps/*.txt (caves + hand-placed s
 
 ## Editing rooms
 
-Rooms are plain text, 64 columns wide and as tall as you like; the camera scrolls. They're drawn in a roguelike style. Shaded `#` walls outline the chambers. Dots mark traversable space. Spaces are solid black rock between chambers.
+Rooms are plain text, 64 columns wide and as tall as you like; the camera scrolls. They're drawn in a roguelike style. The renderer joins adjacent `#` tiles into outlines. The Sump and Abyss Mouth use rounded corners, Old Mine uses square corners, Sunken Temple uses double lines and Warden’s Hollow uses heavy lines. A lone block uses `╳`. Dots mark traversable space. Spaces are solid black rock between chambers.
 
 Lines starting with `@` set the area's name and its neighbours: `@up=`, `@down=`, `@left=`, `@right=`. An exit is a gap in the map's outer border. Leave through the top and you arrive at the next area's `D` marker. Drop through the bottom and you arrive at the area below's `T` marker.
 
@@ -118,7 +118,7 @@ The game turns simple map letters into joined-up symbols:
 |---|---|---|
 | `.` | `.` (dim) | open space inside a chamber |
 | ` ` (space) | nothing | solid rock |
-| `#` | shaded `#` | solid rock wall |
+| `#` | connected lines (`#` in ASCII) | solid rock wall |
 | `+` | orange `+` | doorway |
 | `=` | `╞■═■═╡` | bridge you can stand on |
 | `m` | `┌──┐ │■ ■│ └──┘` | machinery block you can stand on (any rectangle) |
@@ -133,7 +133,7 @@ The game turns simple map letters into joined-up symbols:
 | `d` / `j` / `h` | `»` / `Y` / `♥` | Dash orb / Double Jump orb / heart vessel |
 | `P` | `@` | player start (room1) |
 | `L` `R` `D` `T` | | where you arrive from the left / right / below / above |
-| `p` / `c` / `W` | `g` / `V` / the Warden | patrolling Husk / flying Shade / boss (its bottom-left cell) |
+| `p` / `c` / `W` | `♞` (`g` in ASCII) / `V` / the Warden | patrolling Husk / flying Shade / boss (its bottom-left cell) |
 
 A single jump rises about 3.7 tiles, a double jump about 7.5, a running jump crosses about 8 tiles, and a dash adds about 6. So a ledge 3 tiles up is reachable, while 5 or more needs Double Jump.
 
