@@ -85,7 +85,7 @@ void Hud::drawMap(Renderer& r, const std::vector<MapRoom>& rooms) const {
         r.drawGlyph(px + 4, y, room.current ? Glyph{"\u25C6", '@'} : Glyph{"\u25C7", 'o'}, c, true);
         r.drawText(px + 6, y, room.visited ? room.label : "???", c, room.current);
         std::string marks = room.current ? "@ you" : "";
-        if (room.checkpoint) marks += marks.empty() ? "! lantern" : "  ! lantern";
+        if (room.checkpoint) marks += marks.empty() ? "! gate" : "  ! gate";
         r.drawText(px + 8 + static_cast<int>(nameW), y, marks, c, room.current);
         if (i + 1 < n) r.drawGlyph(px + 4, y + 1, LINK_V, Color::HudDim);
     }

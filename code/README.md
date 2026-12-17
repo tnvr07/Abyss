@@ -23,7 +23,7 @@ Use a terminal of at least **80 x 24** with UTF-8 (the default on Ubuntu). If th
 
 The Sump uses deep teal and lime. Old Mine pairs copper with ice blue. Sunken Temple uses indigo and mint, Warden’s Hollow uses garnet and amber, and Abyss Mouth fades from violet into dawn gold.
 
-The maps still define all collisions, routes and pickups. Roots, chains, arches, banners and stars are dim scenery. The white `@` lights the nearby rock. Lanterns, orbs, water and crystals also light their surroundings. Edit the five palette rows in `src/RoomArt.h` to tune the colours.
+The maps still define all collisions, routes and pickups. Roots, chains, arches, banners and stars are dim scenery. The white `@` lights the nearby rock. Golden gates, orbs, water and crystals also light their surroundings. Edit the five palette rows in `src/RoomArt.h` to tune the colours.
 
 On Linux and macOS, the renderer detects true colour through `COLORTERM` or VS Code. Other terminals use curses with a smaller palette. The plain character flag `--ascii` works in either mode.
 
@@ -54,7 +54,7 @@ You fall to the bottom of the Abyss. The only way out is **up**, through five ar
 
 | Area (bottom to top) | What happens |
 |---|---|
-| 1. The Sump | Flooded caves where you land. Husks, Shades, the first lantern, and a zig-zag shaft up the east side. A heart vessel sits on a shelf in the western grotto, too high for now. |
+| 1. The Sump | Flooded caves where you land. Husks, Shades, the first gate, and a zig-zag shaft up the east side. A heart vessel sits on a shelf in the western grotto, too high for now. |
 | 2. Old Mine | A tall shaft of bridges and machinery. The **Dash** orb is in the western gallery. At the top, an energy veil blocks the tunnel to the way up, and only a dash gets through. |
 | 3. Sunken Temple | A columned nave. In the east tower, a shrine behind a veil holds the **Double Jump**. The way up is a chimney whose ledges are 6 rows apart. |
 | 4. Warden's Hollow | Boss fight. The Warden alternates a charge (it flashes first) with a leap, speeds up below half health, and is stunned when it hits a wall. Beating it breaks the red seal above. |
@@ -129,7 +129,7 @@ The game turns simple map letters into joined-up symbols:
 | `B` | purple `¦` | energy veil (only a Dash gets through) |
 | `S` | red `▓` | seal (opens when the Warden falls) |
 | `E` | gold `☼` | daylight: touch it to escape the Abyss |
-| `C` | highlighted `Î` | lantern checkpoint |
+| `C` | golden gate | walk through the bottom centre to heal and save |
 | `d` / `j` / `h` | `»` / `Y` / `♥` | Dash orb / Double Jump orb / heart vessel |
 | `P` | `@` | player start (room1) |
 | `L` `R` `D` `T` | | where you arrive from the left / right / below / above |

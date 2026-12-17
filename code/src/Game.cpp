@@ -42,7 +42,7 @@ bool Game::loadWorld(std::string& error) {
 void Game::startOrContinue() {
     Progress loaded;
     // A save from an older version of the maps may point at a spot that is now rock:
-    // only continue if the saved checkpoint is still a lantern.
+    // only continue if the saved checkpoint is still a gate.
     bool usable = !freshStart_ && saves_.load(loaded) && rooms_.count(loaded.checkpointRoom) &&
                   rooms_[loaded.checkpointRoom].at(loaded.checkpointX, loaded.checkpointY) == tiles::Checkpoint;
     if (usable) {
@@ -63,7 +63,7 @@ void Game::startOrContinue() {
     loadRoom(progress_.checkpointRoom);
     player_.placeAt(progress_.checkpointX, progress_.checkpointY);
     onCheckpointLastFrame_ = true;   // don't "rest" the moment we spawn
-    if (continued_) hud_.say("You wake by the lantern in " + room_.name() + ".", 150);
+    if (continued_) hud_.say("You wake by the gate in " + room_.name() + ".", 150);
     else hud_.say("You fell into the Abyss. The only way out is up.", 220);
 }
 
@@ -298,8 +298,8 @@ void Game::rest(int tx, int ty) {
     progress_.checkpointRoom = room_.id();
     progress_.checkpointX = tx;
     progress_.checkpointY = ty;
-    if (saves_.save(progress_)) hud_.say("You rest by the lantern. Health restored, progress saved.", 150);
-    else hud_.say("You rest by the lantern, but the save file could not be written.", 150);
+    if (saves_.save(progress_)) hud_.say("You rest by the gate. Health restored, progress saved.", 150);
+    else hud_.say("You rest by the gate, but the save file could not be written.", 150);
 }
 
 void Game::useEnergy(const FrameInput& in) {
@@ -321,7 +321,7 @@ void Game::respawnAtCheckpoint() {
     player_.respawnAt(progress_.checkpointX, progress_.checkpointY);
     onCheckpointLastFrame_ = true;
     screen_ = Screen::Playing;
-    hud_.say("You wake by the last lantern.", 100);
+    hud_.say("You wake by the last gate.", 100);
 }
 
 // ------------------------------------------------------------------ drawing
@@ -342,7 +342,7 @@ void Game::draw() {
 
         if (screen_ == Screen::Map) hud_.drawMap(renderer_, mapRooms());
         if (screen_ == Screen::Dead)
-            hud_.drawPanel(renderer_, {"YOU WERE CLAIMED BY THE ABYSS", "", "Returning to the last lantern..."},
+            hud_.drawPanel(renderer_, {"YOU WERE CLAIMED BY THE ABYSS", "", "Returning to the last gate..."},
                            Color::Enemy);
         if (screen_ == Screen::Victory)
             hud_.drawPanel(renderer_, {"YOU ESCAPED THE ABYSS", "",

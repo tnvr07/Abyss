@@ -44,7 +44,7 @@ Style styleOf(Color c) {
         case Color::Crystal:      return {ICE, COLOR_CYAN, -1, true, false};
         case Color::Seal:         return {CRIMSON, COLOR_RED, -1, false, false};
         case Color::Daylight:     return {COLOR_BLACK, COLOR_BLACK, COLOR_YELLOW, false, false};
-        case Color::Checkpoint:   return {COLOR_BLACK, COLOR_BLACK, COLOR_GREEN, false, false};
+        case Color::Checkpoint:   return {COLOR_YELLOW, COLOR_YELLOW, COLOR_BLACK, true, false};
         case Color::DashOrb:      return {COLOR_BLACK, COLOR_BLACK, COLOR_CYAN, false, false};
         case Color::JumpOrb:      return {COLOR_BLACK, COLOR_BLACK, COLOR_YELLOW, false, false};
         case Color::Heart:        return {CRIMSON, COLOR_RED, -1, true, false};
@@ -117,7 +117,7 @@ const Glyph BRIDGE_L{"\u255E", '['}, BRIDGE_R{"\u2561", ']'}, BRIDGE_LINK{"\u255
 const Glyph POST_TOP{"\u2565", '|'}, POST_BOTTOM{"\u2568", '|'}, POST{"\u2551", '|'};
 const Glyph COLUMN_CAP{"\u2564", 'T'}, COLUMN{"\u2551", '|'};
 const Glyph VEIL_A{"\u00A6", '|'}, VEIL_B{":", ':'};
-const Glyph CHECKPOINT{"\u00CE", 'I'}, DASH_ORB{"\u00BB", '>'}, JUMP_ORB{"Y", 'Y'}, HEART{"\u2665", 'o'};
+const Glyph CHECKPOINT{"╋", '+'}, DASH_ORB{"\u00BB", '>'}, JUMP_ORB{"Y", 'Y'}, HEART{"\u2665", 'o'};
 const Glyph WATER_A{"\u2248", '~'}, WATER_B{"~", '~'}, FUNGUS{"\u2663", '"'}, CRYSTAL{"\u2666", '*'};
 const Glyph SEAL{"\u2593", '%'}, DAYLIGHT{"\u263C", '*'};
 const Glyph DEBRIS[4] = {{"[", '['}, {"%", '%'}, {"\u00D7", 'x'}, {"[", '['}};
@@ -245,7 +245,7 @@ void themePairs(int zone) {
     pair(Color::Water,81,18);
     pair(Color::Fungus,p.metal256,232);
     pair(Color::Crystal,87,232);
-    pair(Color::Checkpoint,16,221);
+    pair(Color::Checkpoint,221,52);
     pair(Color::Spike,210,52);
     pair(Color::Veil,225,54);
     pair(Color::Seal,215,88);
@@ -532,6 +532,45 @@ void Renderer::drawRoom(const Room& room, int ox, int oy, int camX, int camY,
             auto ink = lights.paint(tile,tx,ty,top,motif);
             const char plain[] = {g.ascii,0};
             screen_.put(ox+vx,oy+vy,unicode_ ? g.unicode : plain,ink.fg,ink.bg,bold);
+        }
+    }
+
+    // A checkpoint is still a single trigger at the bottom centre. Paint the
+    // arch before sprites, including anchors just beyond the camera edges.
+    static constexpr Glyph gate[3][3] = {
+        {{"┏",'+'}, {"━",'-'}, {"┓",'+'}},
+        {{"┃",'|'}, {" ",' '}, {"┃",'|'}},
+        {{"┛",'+'}, {" ",' '}, {"┗",'+'}}
+    };
+    for (int y = camY; y < camY + viewH + 2; ++y) {
+        for (int x = camX - 1; x <= camX + viewW; ++x) {
+            if (room.at(x, y) != tiles::Checkpoint) continue;
+            // Keep the compact marker if a custom map lacks space for a gate.
+            bool fits = true;
+            for (int dy = -2; dy <= 0; ++dy) {
+                for (int dx = -1; dx <= 1; ++dx) {
+                    if (!dx && !dy) continue;
+                    char t = room.at(x + dx, y + dy);
+                    if (t != tiles::Air && t != tiles::Debris) fits = false;
+                }
+            }
+            if (!fits) continue;
+            for (int row = 0; row < 3; ++row) {
+                for (int col = 0; col < 3; ++col) {
+                    int vx = x + col - 1 - camX, vy = y + row - 2 - camY;
+                    if (vx < 0 || vy < 0 || vx >= viewW || vy >= viewH) continue;
+                    const auto& g = gate[row][col];
+                    if (rgb_) {
+                        auto ink = lights.paint(tiles::Air, camX + vx, camY + vy, false, false);
+                        const int bg = art::mix(ink.bg, 0xffbd4f, col == 1 ? .07f : .035f);
+                        const char plain[] = {g.ascii, 0};
+                        screen_.put(ox + vx, oy + vy, unicode_ ? g.unicode : plain,
+                                    row == 2 ? 0xe9a955 : 0xffd16c, bg);
+                    } else {
+                        drawGlyph(ox + vx, oy + vy, g, Color::Checkpoint);
+                    }
+                }
+            }
         }
     }
 }

@@ -118,7 +118,7 @@ public:
             case tiles::Veil:    return {0xffb6ff,0x57258c};
             case tiles::Seal:    return {0xff9962,0x951432};
             case tiles::Exit:    return {0xfff2cf,mix(0xb57658,0xfcbb74,.48f+.42f*std::sin(x*.35f))};
-            case tiles::Checkpoint: return {0x2c1506,0xffcf64};
+            case tiles::Checkpoint: return {0xffd16c,bg};
             case tiles::DashOrb:    return {0x0a1935,0x71edff};
             case tiles::JumpOrb:    return {0x392107,0xffed84};
             case tiles::Heart:      return {0xff7998,bg};
