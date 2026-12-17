@@ -38,6 +38,7 @@ bool SaveManager::load(Progress& out) const {
             if (key == "room") p.checkpointRoom = value;
             else if (key == "x") p.checkpointX = std::stoi(value);
             else if (key == "y") p.checkpointY = std::stoi(value);
+            else if (key == "character") p.characterId = value;
             else if (key == "dash") p.hasDash = value == "1";
             else if (key == "double_jump") p.hasDoubleJump = value == "1";
             else if (key == "max_hp") p.maxHp = std::stoi(value);
@@ -60,6 +61,7 @@ bool SaveManager::save(const Progress& p) const {
             << "room=" << p.checkpointRoom << '\n'
             << "x=" << p.checkpointX << '\n'
             << "y=" << p.checkpointY << '\n'
+            << "character=" << p.characterId << '\n'
             << "dash=" << (p.hasDash ? 1 : 0) << '\n'
             << "double_jump=" << (p.hasDoubleJump ? 1 : 0) << '\n'
             << "max_hp=" << p.maxHp << '\n'

@@ -11,6 +11,7 @@ struct Progress {
     bool hasDoubleJump = false;
     int maxHp = 5;
     bool bossDefeated = false;
+    std::string characterId = "18";
     std::set<std::string> collected;   // pickup ids, "room:x:y"
     std::set<std::string> visited;     // room ids, for the map
 };

@@ -31,7 +31,7 @@ public:
                     const std::vector<std::unique_ptr<Enemy>>& enemies) const;
     void drawFooter(Renderer& r, int ox, int y) const;
     void drawMap(Renderer& r, const std::vector<MapRoom>& rooms) const;
-    void drawTitle(Renderer& r, int frame, const std::string& continueFrom) const;
+    void drawTitle(Renderer& r, int selected, const std::string& continueFrom) const;
     void drawPanel(Renderer& r, const std::vector<std::string>& lines, Color color) const;
     void drawTooSmall(Renderer& r, int minCols, int minRows) const;
 

@@ -7,6 +7,7 @@
 #include "RgbScreen.h"
 
 class Room;
+struct Character;
 
 // Key codes returned by Renderer::pollKey. Printable keys are returned as-is.
 namespace keys {
@@ -46,6 +47,8 @@ public:
     // starting at camX, camY) with its top-left corner at screen cell (ox, oy).
     void drawRoom(const Room& room, int ox, int oy, int camX, int camY, int viewW, int viewH, int frame,
                   int playerX = -1, int playerY = -1);
+    // Coordinates refer to the player's one-cell contact point at the feet.
+    void drawCharacter(int x, int y, const Character& hero, Color state, bool compact = false);
     void drawSprite(int x, int y, const std::vector<std::string>& lines, Color color, bool bold = true);
     void drawChar(int x, int y, char ch, Color color, bool bold = false);
     void drawGlyph(int x, int y, const Glyph& g, Color color, bool bold = false);

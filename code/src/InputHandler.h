@@ -8,7 +8,7 @@ struct FrameInput {
     bool jump = false, attack = false, dash = false;
     bool knife = false, heal = false, map = false;
     bool confirm = false, quit = false;
-    bool any = false;
+    int characterKey = 0;  // 1..5 on the title screen
 };
 
 // Reads every key waiting in the terminal without blocking, so the game loop

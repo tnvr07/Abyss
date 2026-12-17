@@ -84,7 +84,7 @@ void Hud::drawMap(Renderer& r, const std::vector<MapRoom>& rooms) const {
         Color c = room.current ? Color::Player : room.visited ? Color::Hud : Color::HudDim;
         r.drawGlyph(px + 4, y, room.current ? Glyph{"\u25C6", '@'} : Glyph{"\u25C7", 'o'}, c, true);
         r.drawText(px + 6, y, room.visited ? room.label : "???", c, room.current);
-        std::string marks = room.current ? "@ you" : "";
+        std::string marks = room.current ? "you" : "";
         if (room.checkpoint) marks += marks.empty() ? "! gate" : "  ! gate";
         r.drawText(px + 8 + static_cast<int>(nameW), y, marks, c, room.current);
         if (i + 1 < n) r.drawGlyph(px + 4, y + 1, LINK_V, Color::HudDim);
@@ -95,7 +95,7 @@ void Hud::drawMap(Renderer& r, const std::vector<MapRoom>& rooms) const {
 
 // ------------------------------------------------------------------ title and panels
 
-void Hud::drawTitle(Renderer& r, int frame, const std::string& continueFrom) const {
+void Hud::drawTitle(Renderer& r, int selected, const std::string& continueFrom) const {
     static const std::vector<std::string> logo = {
         "    _    ____  __   __ ____  ____ ",
         "   / \\  | __ ) \\ \\ / // ___|/ ___|",
@@ -108,18 +108,32 @@ void Hud::drawTitle(Renderer& r, int frame, const std::string& continueFrom) con
         r.drawText(cx - static_cast<int>(s.size()) / 2, row, s, c, bold);
     };
 
-    int y = std::max(1, r.rows() / 2 - 8);
+    int y = (r.rows() - 22) / 2;
     for (const auto& line : logo) center(y++, line, Color::Title, true);
-    y++;
-    center(y++, "a terminal Metroidvania  -  playable prototype", Color::Hud, false);
-    y++;
-    center(y++, "A/D or arrows move    SPACE jump    J attack    S+J (air) down strike", Color::HudDim, true);
-    center(y++, "K dash    L throw knife    H heal    M map    Q quit", Color::HudDim, true);
-    y++;
-    if (!continueFrom.empty())
-        center(y++, "Save found: continuing from " + continueFrom + "  (run with --new to restart)", Color::Warn, false);
-    y++;
-    if ((frame / 15) % 2 == 0) center(y, "Press any key to descend", Color::Player, true);
+    center(y + 1, "C H O O S E   Y O U R   C H A R A C T E R", Color::Hud, true);
+
+    // Five 11-column portraits fit side by side even at the 66-column minimum.
+    const int top = y + 3;
+    for (int i = 0; i < roster::count; ++i) {
+        const Character& hero = roster::choices[i];
+        const int x = cx + (i - roster::count / 2) * 13;
+        const bool active = i == selected;
+        const Color border = active ? Color::Warn : Color::HudDim;
+        r.drawBox(x - 5, top, 11, 8, border, false);
+        r.drawText(x - 1, top, " " + std::to_string(i + 1) + " ", border, true);
+        r.drawText(x - 1, top + 1, std::string("#") + hero.id, active ? Color::Warn : Color::HudDim);
+        r.drawCharacter(x, top + 5, hero, Color::Player);
+        const std::string name = hero.name;
+        r.drawText(x - static_cast<int>(name.size()) / 2, top + 6, name,
+                   active ? Color::Warn : Color::Hud, active);
+        if (active) r.drawGlyph(x, top + 7, {"◆", '*'}, Color::Warn, true);
+    }
+    center(top + 9, continueFrom.empty() ? "New descent" : "Continue from " + continueFrom,
+           Color::Title, true);
+    center(top + 10, "1-5 select    A/D or arrows browse    ENTER play    Q quit", Color::Hud, true);
+    center(top + 12, "SPACE jump   J attack   K dash   L knife   H heal   M map", Color::HudDim, false);
+    center(top + 13, continueFrom.empty() ? "S + J in the air for a downward strike"
+                                         : "Use --new to start a fresh descent", Color::HudDim, false);
 }
 
 void Hud::drawPanel(Renderer& r, const std::vector<std::string>& lines, Color color) const {

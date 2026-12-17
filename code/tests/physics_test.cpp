@@ -2,6 +2,7 @@
 // combat, the boss and saving. No terminal needed.
 // Build and run with:  cmake --build build && ctest --test-dir build --output-on-failure
 #include <cmath>
+#include <fstream>
 #include <cstdio>
 #include <memory>
 #include <string>
@@ -261,10 +262,27 @@ int main() {
         check(CombatSystem().resolve(p, enemies, none).bossDefeated, "CombatSystem reports the boss's defeat");
     }
 
+    // Character selection must not change movement or reach.
+    {
+        Player p;
+        for (int slot = 0; slot < roster::count; ++slot) {
+            p.selectCharacter(slot);
+            const Character& hero = p.character();
+            auto art = p.sprite();
+            bool valid = int(art.size()) == hero.height && roster::slotFor(hero.id) == slot;
+            for (const auto& line : art) valid = valid && int(line.size()) == hero.width;
+            p.respawnAt(5, 10);
+            check(valid && p.characterSlot() == slot && p.width() == 1 && p.height() == 1,
+                  std::string(hero.name) + " sprite and respawn");
+        }
+        check(roster::slotFor("unknown") == 0, "unknown character defaults to Monk");
+    }
+
     // ---------------------------------------------------------------- saving
     {
         SaveManager sm("abyss_test_save.txt");
         Progress out;
+        out.characterId = "82";
         out.checkpointRoom = "room3";
         out.checkpointX = 7;
         out.checkpointY = 15;
@@ -275,8 +293,10 @@ int main() {
         Progress in;
         check(sm.save(out) && sm.load(in), "save file writes and reads");
         check(in.checkpointRoom == "room3" && in.checkpointX == 7 && in.hasDash && !in.hasDoubleJump &&
-                  in.maxHp == 6 && in.collected.size() == 2 && in.visited.size() == 3,
+                  in.characterId == "82" && in.maxHp == 6 && in.collected.size() == 2 && in.visited.size() == 3,
               "saved progress matches");
+        std::ofstream(sm.path()) << "room=room1\nx=9\ny=35\ndash=1\n";
+        check(sm.load(in) && in.characterId == "18" && in.hasDash, "old save keeps progress and defaults to Monk");
         std::remove("abyss_test_save.txt");
     }
 

@@ -2,6 +2,7 @@
 
 #include <optional>
 
+#include "Character.h"
 #include "Entity.h"
 #include "InputHandler.h"
 #include "Projectile.h"
@@ -52,6 +53,9 @@ public:
     void setMaxHp(int value);
     void addHeartVessel();                    // +1 max HP and a full heal
 
+    void selectCharacter(int slot) { slot_ = slot >= 0 && slot < roster::count ? slot : 0; }
+    int characterSlot() const { return slot_; }
+    const Character& character() const { return roster::choices[slot_]; }
     std::vector<std::string> sprite() const override;
     Color color() const override;
 
@@ -59,6 +63,7 @@ private:
     void steer(int dir);
     void resetMotion();
 
+    int slot_ = 0;
     bool hasDash_ = false;
     bool hasDoubleJump_ = false;
     int energy_ = 0;

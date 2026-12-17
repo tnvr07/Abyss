@@ -199,7 +199,10 @@ void Player::addHeartVessel() {
 
 // ------------------------------------------------------------------ drawing
 
-std::vector<std::string> Player::sprite() const { return {"@"}; }
+std::vector<std::string> Player::sprite() const {
+    const auto& hero = character();
+    return std::vector<std::string>(hero.rows, hero.rows + hero.height);
+}
 
 Color Player::color() const {
     if (invuln_ > 0 && (invuln_ / 3) % 2 == 0) return Color::PlayerHurt;

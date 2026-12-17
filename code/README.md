@@ -23,7 +23,7 @@ Use a terminal of at least **80 x 24** with UTF-8 (the default on Ubuntu). If th
 
 The Sump uses deep teal and lime. Old Mine pairs copper with ice blue. Sunken Temple uses indigo and mint, Warden’s Hollow uses garnet and amber, and Abyss Mouth fades from violet into dawn gold.
 
-The maps still define all collisions, routes and pickups. Roots, chains, arches, banners and stars are dim scenery. The white `@` lights the nearby rock. Golden gates, orbs, water and crystals also light their surroundings. Edit the five palette rows in `src/RoomArt.h` to tune the colours.
+The maps still define all collisions, routes and pickups. Roots, chains, arches, banners and stars are dim scenery. The selected player lights the nearby rock. Golden gates, orbs, water and crystals also light their surroundings. Edit the five palette rows in `src/RoomArt.h` to tune the colours.
 
 On Linux and macOS, the renderer detects true colour through `COLORTERM` or VS Code. Other terminals use curses with a smaller palette. The plain character flag `--ascii` works in either mode.
 
@@ -31,6 +31,22 @@ On Linux and macOS, the renderer detects true colour through `COLORTERM` or VS C
 ABYSS_COLOR=rgb ./build/abyss       # force 24-bit colour on a compatible terminal
 ABYSS_COLOR=indexed ./build/abyss   # force the curses palette
 ```
+
+## Choose your character
+
+On the title screen, use **1–5**, **A/D** or **Left/Right**. Press **Enter** to begin or continue. Press **Q** to quit without starting.
+
+| Key | Roster ID | Character |
+|---|---|---|
+| 1 | 18 | Monk |
+| 2 | 50 | Sentry |
+| 3 | 68 | Lancer |
+| 4 | 70 | Dagger |
+| 5 | 82 | Shade |
+
+All five share the same abilities, attack range and one-tile hitbox at their feet. In tight spaces and near obstacles or enemies, a compact symbol keeps the path visible. Use `--ascii` for plain text versions of all five designs.
+
+Saving at a gate remembers your character. Older saves start with Monk highlighted. You can change characters before resuming without resetting your progress.
 
 ## Controls
 
@@ -85,6 +101,7 @@ Plain `struct`s are used only for simple data with no behaviour: `Rect`, `FrameI
 
 ```
 src/
+  Character.h            selectable portraits, ASCII fallbacks and roster IDs
   Entity.h               shared base: position, velocity, health, sprite (protected data, public methods)
   Player.*               abilities, energy, combos, dash, down strike, damage and healing
   Enemy.*                Enemy base + PatrolEnemy, ChaserEnemy, Boss (state machine)
@@ -131,7 +148,7 @@ The game turns simple map letters into joined-up symbols:
 | `E` | gold `☼` | daylight: touch it to escape the Abyss |
 | `C` | golden gate | walk through the bottom centre to heal and save |
 | `d` / `j` / `h` | `»` / `Y` / `♥` | Dash orb / Double Jump orb / heart vessel |
-| `P` | `@` | player start (room1) |
+| `P` | selected character | player start (room1) |
 | `L` `R` `D` `T` | | where you arrive from the left / right / below / above |
 | `p` / `c` / `W` | `♞` (`g` in ASCII) / `V` / the Warden | patrolling Husk / flying Shade / boss (its bottom-left cell) |
 

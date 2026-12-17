@@ -56,6 +56,7 @@ private:
     void draw();
     void updateCamera();
     void drawWorld(int ox, int oy);
+    bool needsCompactSprite(int x, int y) const;
     std::vector<Hud::MapRoom> mapRooms() const;
 
     std::string dataDir_;

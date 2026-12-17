@@ -55,6 +55,7 @@ void Game::startOrContinue() {
         progress_.checkpointX = tx;
         progress_.checkpointY = ty;
     }
+    player_.selectCharacter(roster::slotFor(progress_.characterId));
     if (progress_.hasDash) player_.unlockDash();
     if (progress_.hasDoubleJump) player_.unlockDoubleJump();
     player_.setMaxHp(progress_.maxHp);
@@ -138,9 +139,18 @@ int Game::run() {
         bool fits = renderer_.cols() >= MIN_COLS && renderer_.rows() >= MIN_ROWS;
         if (fits) {
             switch (screen_) {
-                case Screen::Title:
-                    if (in.any && !in.quit) screen_ = Screen::Playing;
+                case Screen::Title: {
+                    int slot = player_.characterSlot();
+                    if (in.characterKey) slot = in.characterKey - 1;
+                    else if (in.left) slot = (slot + roster::count - 1) % roster::count;
+                    else if (in.right) slot = (slot + 1) % roster::count;
+                    player_.selectCharacter(slot);
+                    if (in.confirm && !in.quit) {
+                        progress_.characterId = player_.character().id;
+                        screen_ = Screen::Playing;
+                    }
                     break;
+                }
                 case Screen::Playing:
                     if (in.map) screen_ = Screen::Map;
                     else tick(in);                                 // 2-4
@@ -331,7 +341,7 @@ void Game::draw() {
     if (renderer_.cols() < MIN_COLS || renderer_.rows() < MIN_ROWS) {
         hud_.drawTooSmall(renderer_, MIN_COLS, MIN_ROWS);
     } else if (screen_ == Screen::Title) {
-        hud_.drawTitle(renderer_, frame_, continued_ ? roomName(progress_.checkpointRoom) : "");
+        hud_.drawTitle(renderer_, player_.characterSlot(), continued_ ? roomName(progress_.checkpointRoom) : "");
     } else {
         updateCamera();
         int ox = std::max(0, (renderer_.cols() - viewW_) / 2);
@@ -375,6 +385,28 @@ void Game::updateCamera() {
     camY_ = std::clamp(ease(camY_, wantY), 0, room_.height() - viewH_);
 }
 
+// The selected portrait is cosmetic. Preserve the one-cell collider, and
+// never let limbs or weapons obscure solid tiles, hazards or nearby enemies.
+bool Game::needsCompactSprite(int x, int y) const {
+    const auto& hero = player_.character();
+    const int left = x - hero.footX, top = y - hero.height + 1;
+    if (left < camX_ || top < camY_ || left + hero.width > camX_ + viewW_ || y >= camY_ + viewH_)
+        return true;
+    for (int row = 0; row < hero.height; ++row) {
+        for (int col = 0; col < hero.width; ++col) {
+            if (hero.rows[row][col] == ' ') continue;
+            const int tx = left + col, ty = top + row;
+            const char tile = room_.at(tx, ty);
+            if (tiles::isSolid(tile) || tiles::isPickup(tile) || tile == tiles::Spike ||
+                tile == tiles::Veil || tile == tiles::Exit) return true;
+            for (const auto& e : enemies_)
+                if (tx >= cell(e->x()) && tx < cell(e->x()) + e->width() &&
+                    ty >= cell(e->y()) && ty < cell(e->y()) + e->height()) return true;
+        }
+    }
+    return false;
+}
+
 void Game::drawWorld(int ox, int oy) {
     Renderer& r = renderer_;
     r.drawRoom(room_, ox, oy, camX_, camY_, viewW_, viewH_, frame_,
@@ -400,7 +432,11 @@ void Game::drawWorld(int ox, int oy) {
         r.drawChar(px - dir, py, '-', Color::Energy, false);
         r.drawChar(px - 2 * dir, py, '-', Color::HudDim, false);
     }
-    r.drawSprite(px, py, player_.sprite(), player_.color());
+    if (cell(player_.x()) >= camX_ && cell(player_.x()) < camX_ + viewW_ &&
+        cell(player_.y()) >= camY_ && cell(player_.y()) < camY_ + viewH_) {
+        r.drawCharacter(px, py, player_.character(), player_.color(),
+                        needsCompactSprite(cell(player_.x()), cell(player_.y())));
+    }
 
     if (player_.attackActive()) {
         bool heavy = player_.isHeavyAttack();

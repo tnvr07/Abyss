@@ -9,6 +9,7 @@
 #include <wchar.h>
 #endif
 
+#include "Character.h"
 #include "Room.h"
 #include "RoomArt.h"
 
@@ -377,6 +378,25 @@ void Renderer::drawGlyph(int x, int y, const Glyph& g, Color color, bool bold) {
 
 void Renderer::drawText(int x, int y, const std::string& text, Color color, bool bold) {
     for (size_t i = 0; i < text.size(); ++i) drawChar(x + static_cast<int>(i), y, text[i], color, bold);
+}
+
+void Renderer::drawCharacter(int x, int y, const Character& hero, Color state, bool compact) {
+    const bool normal = state == Color::Player;
+    if (compact) {
+        drawGlyph(x, y, {hero.compact, hero.compactAscii}, state, true);
+        return;
+    }
+    for (int row = 0; row < hero.height; ++row) {
+        for (int col = 0; col < hero.width; ++col) {
+            const char ch = hero.rows[row][col];
+            if (ch == ' ') continue;
+            const char* symbol = hero.unicode[row][col];
+            const char plain[] = {ch, 0};
+            Color ink = normal ? (hero.accent(col, row) ? Color::Knife : Color::Slash) : state;
+            drawGlyph(x + col - hero.footX, y + row + 1 - hero.height,
+                      {symbol ? symbol : plain, ch}, ink, true);
+        }
+    }
 }
 
 void Renderer::drawSprite(int x, int y, const std::vector<std::string>& lines, Color color, bool bold) {

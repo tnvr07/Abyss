@@ -9,7 +9,7 @@ FrameInput InputHandler::poll(Renderer& renderer) {
         int k = renderer.pollKey();
         if (k == keys::None) break;
         if (k == keys::Resize) continue;
-        in.any = true;
+        if (k >= '1' && k <= '5') in.characterKey = k - '0';
         switch (k) {
             case 'a': case 'A': case keys::Left:  in.left = true; break;
             case 'd': case 'D': case keys::Right: in.right = true; break;
