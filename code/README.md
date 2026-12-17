@@ -35,16 +35,19 @@ Use a terminal of at least **80 x 24** with UTF-8 (the default on Ubuntu). If th
 
 > **Tip:** terminals pause before a held key starts repeating, so movement can stutter for a moment. A shorter key-repeat delay in your OS keyboard settings makes it much smoother. On X11 you can run `xset r rate 200 40`.
 
-## The slice
+## The climb
 
-| Room | What happens |
+You fall to the bottom of the Abyss. The only way out is **up**, through five areas stacked on top of each other. Each area is several screens tall and the camera scrolls with you. Press **M** to see where you are.
+
+| Area (bottom to top) | What happens |
 |---|---|
-| Sunken Gate | Tutorial room with a patrolling Husk and the first lantern (checkpoint). There's a heart vessel on a ledge that's too high for now. |
-| Old Mine | Spike pits, flying Shades, and the **Dash** orb. A shimmering veil blocks the exit, and only a dash gets through. |
-| Drowned Temple | The **Double Jump** orb and a lantern. The way on is on top of a wall six tiles high. |
-| Warden's Hollow | Boss fight. The Warden alternates a charge (it flashes first) with a leap, and speeds up below half health. Hitting a wall stuns it. |
+| 1. The Sump | Flooded caves where you land. Husks, Shades, the first lantern, and a zig-zag shaft up the east side. A heart vessel sits on a shelf in the western grotto, too high for now. |
+| 2. Old Mine | A tall shaft of bridges and machinery. The **Dash** orb is in the western gallery. At the top, an energy veil blocks the tunnel to the way up, and only a dash gets through. |
+| 3. Sunken Temple | A columned nave. In the east tower, a shrine behind a veil holds the **Double Jump**. The way up is a chimney whose ledges are 6 rows apart. |
+| 4. Warden's Hollow | Boss fight. The Warden alternates a charge (it flashes first) with a leap, speeds up below half health, and is stunned when it hits a wall. Beating it breaks the red seal above. |
+| 5. Abyss Mouth | The final climb uses everything: double jumps, a dash over a long run of spikes, then daylight. Touch it to escape. |
 
-Backtrack to the Sunken Gate with Double Jump to collect the heart vessel.
+Go back down to the Sump with Double Jump to collect the heart vessel.
 
 ## How the code maps to the proposal
 
@@ -83,31 +86,48 @@ src/
   Game.*                 owns the world and runs the loop
   Tuning.h               every gameplay number in one place
 maps/room1..4.txt        the rooms, editable in any text editor
-tests/physics_test.cpp   27 checks: jumps, ability gates, enemies, boss, combat, energy, saving
+tests/physics_test.cpp   28 checks on small built-in rooms: jumps, dash, veils, enemies, boss, combat, saving
+tests/map_test.cpp       plays every real map with the real physics and checks the ability gates
+tools/generate_maps.py   optional: regenerates maps/*.txt (caves + hand-placed set pieces)
 ```
 
 ## Editing rooms
 
-Rooms are plain text, 64 x 18, drawn in a roguelike style. Chambers are outlined with `#` walls and filled with `.` floor dots. Spaces are solid black rock between chambers. Lines starting with `@` set the room's name and its left and right neighbours.
+Rooms are plain text, 64 columns wide and as tall as you like; the camera scrolls. They're drawn in a roguelike style. Chambers are outlined with `#` walls (drawn as thin lines that trace the cave's edge) and filled with `.` floor dots. Spaces are solid black rock between chambers.
 
-The game turns some map letters into joined-up symbols, so you only type simple characters:
+Lines starting with `@` set the area's name and its neighbours: `@up=`, `@down=`, `@left=`, `@right=`. An exit is a gap in the map's outer border. Leave through the top and you arrive at the next area's `D` marker. Drop through the bottom and you arrive at the area below's `T` marker.
+
+The game turns simple map letters into joined-up symbols:
 
 | In the map file | On screen | Meaning |
 |---|---|---|
 | `.` | `.` (dim) | open space inside a chamber |
 | ` ` (space) | nothing | solid rock |
-| `#` | `#` | wall |
-| `+` | orange `+` | doorway (exits sit on the left and right edges) |
+| `#` | thin outline `╭─╮ │ ╰─╯` | wall: the edge of the rock (`-` `|` `+` with `--ascii`) |
+| `+` | orange `+` | doorway |
 | `=` | `╞■═■═╡` | bridge you can stand on |
 | `m` | `┌──┐ │■ ■│ └──┘` | machinery block you can stand on (any rectangle) |
 | `\|` | brown `╤ ║ ■` | background column (you walk in front of it) |
-| `,` | `[ % ×` | background rubble |
+| `,` `"` `*` | `[ % ×`  `♣`  `♦` | background rubble, fungus, crystals |
+| `~` | blue `≈` | shallow water (you wade through it) |
 | `^` | red `^` | spikes |
 | `B` | purple `¦` | energy veil (only a Dash gets through) |
+| `S` | red `▓` | seal (opens when the Warden falls) |
+| `E` | yellow `☼` | daylight: touch it to escape the Abyss |
 | `C` | green `Î` | lantern checkpoint |
 | `d` / `j` / `h` | `»` / `Y` / `♥` | Dash orb / Double Jump orb / heart vessel |
 | `P` | `@` | player start (room1) |
-| `L` / `R` | | where you appear when entering from the left / right |
+| `L` `R` `D` `T` | | where you arrive from the left / right / below / above |
 | `p` / `c` / `W` | `g` / `V` / the Warden | patrolling Husk / flying Shade / boss (its bottom-left cell) |
 
-A single jump rises about 3.7 tiles, and a double jump about 7.5. So a ledge 3 tiles up is reachable, while 5 or more needs Double Jump. `physics_test` checks these gates whenever you change `Tuning.h` or the maps.
+A single jump rises about 3.7 tiles, a double jump about 7.5, a running jump crosses about 8 tiles, and a dash adds about 6. So a ledge 3 tiles up is reachable, while 5 or more needs Double Jump.
+
+**After editing a map, run `./build/map_test`.** It explores the room the way a player could and tells you if a gate can be skipped or a path is impossible. `./build/map_test dump room2 D dash` prints the map with every spot you can stand on marked `o`. That example starts at the `D` marker with Dash unlocked.
+
+### How the maps were made
+
+`tools/generate_maps.py` uses two techniques from roguelike development:
+- **Cellular-automata caves** (as described on RogueBasin): the rock edges get random bites and stalactites, then are smoothed, and a flood fill removes pockets you can't reach.
+- **Hand-placed set pieces** in the style of Cogmind's prefabs: ledges, mine bridges, machines, temple columns, veils and the seal.
+
+The layout follows the Metroidvania rule that once the player can move further, platforms are placed further apart and higher up.

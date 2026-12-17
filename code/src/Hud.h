@@ -14,7 +14,7 @@
 // never changes it.
 class Hud {
 public:
-    // One box on the map screen.
+    // One line on the map screen (listed from the surface down).
     struct MapRoom {
         std::string label;
         bool visited = false;
@@ -27,7 +27,7 @@ public:
     void tick();
 
     // ---- Drawing
-    void drawStatus(Renderer& r, int ox, const Room& room, const Player& player,
+    void drawStatus(Renderer& r, int ox, int width, const Room& room, const Player& player,
                     const std::vector<std::unique_ptr<Enemy>>& enemies) const;
     void drawFooter(Renderer& r, int ox, int y) const;
     void drawMap(Renderer& r, const std::vector<MapRoom>& rooms) const;

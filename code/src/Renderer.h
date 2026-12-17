@@ -41,7 +41,9 @@ public:
     void beginFrame();   // clear the back buffer
     void endFrame();     // push only the changed cells to the terminal (no flicker)
 
-    void drawRoom(const Room& room, int ox, int oy, int frame);
+    // Draws the part of the room inside the camera's view (viewW x viewH tiles
+    // starting at camX, camY) with its top-left corner at screen cell (ox, oy).
+    void drawRoom(const Room& room, int ox, int oy, int camX, int camY, int viewW, int viewH, int frame);
     void drawSprite(int x, int y, const std::vector<std::string>& lines, Color color, bool bold = true);
     void drawChar(int x, int y, char ch, Color color, bool bold = false);
     void drawGlyph(int x, int y, const Glyph& g, Color color, bool bold = false);

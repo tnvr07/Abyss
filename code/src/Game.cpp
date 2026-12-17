@@ -10,6 +10,7 @@
 
 namespace {
 constexpr int HUD_ROWS = 2;
+constexpr int FOOTER_ROWS = 2;
 constexpr int MIN_COLS = 66;
 constexpr int MIN_ROWS = 24;
 
@@ -22,31 +23,29 @@ Game::Game(std::string dataDir, std::string savePath, bool freshStart, bool asci
 // ------------------------------------------------------------------ setup and rooms
 
 bool Game::loadWorld(std::string& error) {
-    // Follow the chain of rooms from room1 through their left/right links.
+    // Load room1 and every room linked to it, in the order they are discovered.
     std::vector<std::string> pending{"room1"};
     while (!pending.empty()) {
-        std::string id = pending.back();
-        pending.pop_back();
+        std::string id = pending.front();
+        pending.erase(pending.begin());
         if (rooms_.count(id)) continue;
         Room r;
         if (!r.load(dataDir_ + "/" + id + ".txt", id, error)) return false;
-        if (!r.leftNeighbour().empty()) pending.push_back(r.leftNeighbour());
-        if (!r.rightNeighbour().empty()) pending.push_back(r.rightNeighbour());
+        for (const std::string* next : {&r.upNeighbour(), &r.rightNeighbour(), &r.leftNeighbour(), &r.downNeighbour()})
+            if (!next->empty()) pending.push_back(*next);
         rooms_[id] = r;
-    }
-    // Left-to-right order for the map screen.
-    std::string id = "room1";
-    while (!id.empty() && rooms_.count(id) &&
-           std::find(roomOrder_.begin(), roomOrder_.end(), id) == roomOrder_.end()) {
-        roomOrder_.push_back(id);
-        id = rooms_[id].rightNeighbour();
+        roomOrder_.push_back(id);   // deepest first: the Abyss is climbed from room1 upward
     }
     return true;
 }
 
 void Game::startOrContinue() {
     Progress loaded;
-    if (!freshStart_ && saves_.load(loaded) && rooms_.count(loaded.checkpointRoom)) {
+    // A save from an older version of the maps may point at a spot that is now rock:
+    // only continue if the saved checkpoint is still a lantern.
+    bool usable = !freshStart_ && saves_.load(loaded) && rooms_.count(loaded.checkpointRoom) &&
+                  rooms_[loaded.checkpointRoom].at(loaded.checkpointX, loaded.checkpointY) == tiles::Checkpoint;
+    if (usable) {
         progress_ = loaded;
         continued_ = true;
     } else {
@@ -65,7 +64,7 @@ void Game::startOrContinue() {
     player_.placeAt(progress_.checkpointX, progress_.checkpointY);
     onCheckpointLastFrame_ = true;   // don't "rest" the moment we spawn
     if (continued_) hud_.say("You wake by the lantern in " + room_.name() + ".", 150);
-    else hud_.say("You fall into the Abyss... Head right. (A/D move, SPACE jump, J attack)", 200);
+    else hud_.say("You fell into the Abyss. The only way out is up.", 220);
 }
 
 void Game::loadRoom(const std::string& id) {
@@ -75,6 +74,7 @@ void Game::loadRoom(const std::string& id) {
         for (int tx = 0; tx < room_.width(); ++tx)
             if (tiles::isPickup(room_.at(tx, ty)) && progress_.collected.count(pickupId(tx, ty)))
                 room_.clearTile(tx, ty);
+    if (progress_.bossDefeated) room_.openSeals();
     progress_.visited.insert(id);
     projectiles_.clear();
     spawnEnemies();
@@ -85,6 +85,7 @@ void Game::enterRoom(const std::string& id, char entryMarker) {
     int tx = 2, ty = room_.height() - 3;
     if (!room_.findSpawn(entryMarker, tx, ty)) room_.findSpawn('P', tx, ty);
     player_.placeAt(tx, ty);
+    snapCamera_ = true;
     onCheckpointLastFrame_ = false;
     hud_.say("~ " + room_.name() + " ~", 75);
 }
@@ -190,10 +191,11 @@ void Game::tick(const FrameInput& in) {
     hintAtVeil();
     if (combat_.resolve(player_, enemies_, projectiles_).bossDefeated) {
         progress_.bossDefeated = true;
+        room_.openSeals();
         saves_.save(progress_);
-        screen_ = Screen::Victory;
-        return;
+        hud_.say("THE WARDEN FALLS! The seal above crumbles. Climb!", 240);
     }
+    if (screen_ != Screen::Playing) return;   // reached daylight
 
     // End of frame: timers
     player_.tickTimers(physics_.touchesTile(player_.box(), room_, tiles::Veil));
@@ -208,13 +210,25 @@ void Game::tick(const FrameInput& in) {
 }
 
 bool Game::changeRoomIfAtEdge() {
-    if (player_.centerX() >= room_.width() && !room_.rightNeighbour().empty()) {
-        enterRoom(room_.rightNeighbour(), 'L');
-        return true;
-    }
-    if (player_.centerX() < 0 && !room_.leftNeighbour().empty()) {
-        enterRoom(room_.leftNeighbour(), 'R');
-        return true;
+    struct Edge {
+        bool crossed;
+        const std::string& next;
+        char arriveAt;
+    };
+    const Edge edges[] = {
+        {player_.centerX() >= room_.width(), room_.rightNeighbour(), 'L'},
+        {player_.centerX() < 0, room_.leftNeighbour(), 'R'},
+        {player_.centerY() < 0, room_.upNeighbour(), 'D'},      // climbed out of the top
+        {player_.centerY() >= room_.height(), room_.downNeighbour(), 'T'},
+    };
+    for (const auto& edge : edges) {
+        if (!edge.crossed) continue;
+        if (!edge.next.empty()) {
+            enterRoom(edge.next, edge.arriveAt);
+            return true;
+        }
+        player_.returnToSafeSpot();   // an edge that leads nowhere: step back
+        return false;
     }
     return false;
 }
@@ -257,6 +271,12 @@ void Game::handlePickups() {
 }
 
 void Game::handleCheckpoints() {
+    // Daylight: the way out of the Abyss.
+    if (physics_.touchesTile(shrink(player_.box(), 0.15f), room_, tiles::Exit)) {
+        screen_ = Screen::Victory;
+        return;
+    }
+
     // Resting heals and saves, once per visit.
     int tx = 0, ty = 0;
     bool onCheckpoint = physics_.touchesTile(shrink(player_.box(), 0.15f), room_, tiles::Checkpoint, &tx, &ty);
@@ -313,32 +333,65 @@ void Game::draw() {
     } else if (screen_ == Screen::Title) {
         hud_.drawTitle(renderer_, frame_, continued_ ? roomName(progress_.checkpointRoom) : "");
     } else {
-        int ox = std::max(0, (renderer_.cols() - room_.width()) / 2);
+        updateCamera();
+        int ox = std::max(0, (renderer_.cols() - viewW_) / 2);
         int oy = HUD_ROWS;
-        hud_.drawStatus(renderer_, ox, room_, player_, enemies_);
+        hud_.drawStatus(renderer_, ox, viewW_, room_, player_, enemies_);
         drawWorld(ox, oy);
-        hud_.drawFooter(renderer_, ox, oy + room_.height());
+        hud_.drawFooter(renderer_, ox, oy + viewH_);
 
         if (screen_ == Screen::Map) hud_.drawMap(renderer_, mapRooms());
         if (screen_ == Screen::Dead)
             hud_.drawPanel(renderer_, {"YOU WERE CLAIMED BY THE ABYSS", "", "Returning to the last lantern..."},
                            Color::Enemy);
         if (screen_ == Screen::Victory)
-            hud_.drawPanel(renderer_, {"THE WARDEN FALLS", "",
-                                       "You have conquered this slice of the Abyss.",
+            hud_.drawPanel(renderer_, {"YOU ESCAPED THE ABYSS", "",
+                                       "You climb out of the dark and into the light.",
                                        "Thanks for playing the prototype!", "",
                                        "ENTER keep exploring      Q quit"},
-                           Color::Checkpoint);
+                           Color::Warn);
     }
     renderer_.endFrame();
 }
 
+void Game::updateCamera() {
+    viewW_ = std::min(room_.width(), renderer_.cols());
+    viewH_ = std::min(room_.height(), renderer_.rows() - HUD_ROWS - FOOTER_ROWS);
+    // Keep the player centred, a little below the middle so you can see what's above.
+    int wantX = std::clamp(cell(player_.centerX()) - viewW_ / 2, 0, room_.width() - viewW_);
+    int wantY = std::clamp(cell(player_.centerY()) - viewH_ * 3 / 5, 0, room_.height() - viewH_);
+    if (snapCamera_) {
+        camX_ = wantX;
+        camY_ = wantY;
+        snapCamera_ = false;
+        return;
+    }
+    // Ease toward the target (a few tiles per frame) so the view never jerks.
+    auto ease = [](int cam, int want) {
+        int d = want - cam;
+        return cam + (d == 0 ? 0 : (std::abs(d) > 6 ? d / 2 : (d > 0 ? 1 : -1)));
+    };
+    camX_ = std::clamp(ease(camX_, wantX), 0, room_.width() - viewW_);
+    camY_ = std::clamp(ease(camY_, wantY), 0, room_.height() - viewH_);
+}
+
 void Game::drawWorld(int ox, int oy) {
     Renderer& r = renderer_;
-    r.drawRoom(room_, ox, oy, frame_);
+    r.drawRoom(room_, ox, oy, camX_, camY_, viewW_, viewH_, frame_);
 
-    for (const auto& e : enemies_) r.drawSprite(ox + cell(e->x()), oy + cell(e->y()), e->sprite(), e->color());
-    for (const auto& p : projectiles_) r.drawSprite(ox + cell(p.x()), oy + cell(p.y()), p.sprite(), p.color());
+    // Room coordinates -> screen cells, hiding anything outside the view.
+    auto visible = [&](float x, float y, float w, float h) {
+        return x + w > camX_ && x < camX_ + viewW_ && y + h > camY_ && y < camY_ + viewH_;
+    };
+    ox -= camX_;
+    oy -= camY_;
+
+    for (const auto& e : enemies_)
+        if (visible(e->x(), e->y(), e->width(), e->height()))
+            r.drawSprite(ox + cell(e->x()), oy + cell(e->y()), e->sprite(), e->color());
+    for (const auto& p : projectiles_)
+        if (visible(p.x(), p.y(), p.width(), p.height()))
+            r.drawSprite(ox + cell(p.x()), oy + cell(p.y()), p.sprite(), p.color());
 
     int px = ox + cell(player_.x()), py = oy + cell(player_.y());
     int dir = player_.facing();
@@ -357,8 +410,10 @@ void Game::drawWorld(int ox, int oy) {
 }
 
 std::vector<Hud::MapRoom> Game::mapRooms() const {
+    // Listed from the surface down, so the map reads like the climb.
     std::vector<Hud::MapRoom> out;
-    for (const auto& id : roomOrder_) {
+    for (auto it = roomOrder_.rbegin(); it != roomOrder_.rend(); ++it) {
+        const std::string& id = *it;
         out.push_back({roomName(id), progress_.visited.count(id) > 0, id == room_.id(),
                        id == progress_.checkpointRoom});
     }

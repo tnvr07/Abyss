@@ -25,11 +25,34 @@ void check(bool ok, const std::string& what) {
     if (!ok) ++failures;
 }
 
-Room loadRoom(const std::string& id) {
+// Small test rooms built in code, so these tests check the physics rather than
+// the content of maps/*.txt (which tests/map_test.cpp checks).
+//   "arena"  open 64 x 18 room, floor under row 15
+//   "ledges" a shelf 5 tiles up at x 1-7, and a 3-tall pillar at x 48-49
+//   "veil"   an energy veil at x 54 with a wall above, spike pit at x 36-41
+//   "block"  a block 6 tiles high from x 50 to the right wall
+Room testRoom(const std::string& kind) {
+    std::vector<std::string> rows(18, std::string(64, '.'));
+    rows[0] = rows[16] = rows[17] = std::string(64, '#');
+    for (auto& row : rows) row[0] = row[63] = '#';
+    auto fill = [&](int x0, int x1, int y0, int y1, char c) {
+        for (int y = y0; y <= y1; ++y)
+            for (int x = x0; x <= x1; ++x) rows[y][x] = c;
+    };
+    if (kind == "ledges") {
+        fill(1, 7, 11, 11, '=');
+        fill(48, 49, 13, 15, 'm');
+    } else if (kind == "veil") {
+        fill(54, 54, 1, 11, '#');
+        fill(54, 54, 12, 15, 'B');
+        fill(36, 41, 15, 15, '^');
+    } else if (kind == "block") {
+        fill(50, 62, 10, 15, '#');
+    }
     Room r;
     std::string err;
-    if (!r.load(std::string(ABYSS_DATA_DIR) + "/" + id + ".txt", id, err)) {
-        std::printf("cannot load %s: %s\n", id.c_str(), err.c_str());
+    if (!r.loadFromLines(rows, kind, err)) {
+        std::printf("cannot build %s: %s\n", kind.c_str(), err.c_str());
         ++failures;
     }
     return r;
@@ -55,7 +78,7 @@ void settle(Player& p, const Room& room, const CollisionSystem& cs) {
 }
 
 float maxRise(bool doubleJump) {
-    Room room = loadRoom("room4");   // big open arena
+    Room room = testRoom("arena");   // big open arena
     CollisionSystem cs;
     Player p = makePlayer(30, 15, false, doubleJump);
     settle(p, room, cs);
@@ -77,7 +100,7 @@ float maxRise(bool doubleJump) {
 // Hold right, jump on the given frames, optionally dash; returns the player afterwards.
 Player runRight(const std::string& roomId, float x, float y, bool dash, bool dbl, int frames,
                 std::initializer_list<int> jumpFrames, int dashFrame = -1) {
-    Room room = loadRoom(roomId);
+    Room room = testRoom(roomId);
     CollisionSystem cs;
     Player p = makePlayer(x, y, dash, dbl);
     settle(p, room, cs);
@@ -98,29 +121,29 @@ int main() {
     float single = maxRise(false), twice = maxRise(true);
     std::printf("single jump rises %.2f tiles, double jump %.2f tiles\n", single, twice);
     check(single > 3.1f && single < 4.5f, "single jump clears 3-tile steps but not 5-tile walls");
-    check(twice > 6.4f, "double jump clears the 6-tile block in the Drowned Temple");
+    check(twice > 6.4f, "double jump clears a 6-tile wall");
 
     {
-        Player without = runRight("room3", 45, 15, true, false, 50, {4, 14});
-        check(without.y() > 14.5f, "without Double Jump the temple block can't be climbed");
-        Player with = runRight("room3", 45, 15, true, true, 50, {4, 14});
+        Player without = runRight("block", 45, 15, true, false, 50, {4, 14});
+        check(without.y() > 14.5f, "without Double Jump a 6-tile block can't be climbed");
+        Player with = runRight("block", 45, 15, true, true, 50, {4, 14});
         check(with.y() < 9.5f && with.x() > 50, "with Double Jump the player lands on top of the block");
     }
     {
-        Player without = runRight("room2", 50, 15, false, false, 60, {});
+        Player without = runRight("veil", 50, 15, false, false, 60, {});
         check(without.x() < 53.1f, "without Dash the veil blocks the way");
-        Player with = runRight("room2", 50, 15, true, false, 40, {}, 2);
+        Player with = runRight("veil", 50, 15, true, false, 40, {}, 2);
         check(with.x() > 55.0f, "dashing passes through the veil");
-        Room room = loadRoom("room2");
+        Room room = testRoom("veil");
         CollisionSystem cs;
         check(!cs.touchesTile(with.box(), room, tiles::Veil), "the dash ends clear of the veil");
     }
     {
-        Player p = runRight("room1", 42, 15, true, false, 20, {}, 1);
-        check(p.x() <= 47.0f + 0.001f, "a dash stops at the pillar instead of passing through it");
+        Player p = runRight("ledges", 42, 15, true, false, 20, {}, 1);
+        check(p.x() <= 47.0f + 0.001f, "a dash stops at a pillar instead of passing through it");
     }
     {
-        Room room = loadRoom("room1");
+        Room room = testRoom("ledges");
         CollisionSystem cs;
         Player p = makePlayer(9, 15, false, false);
         settle(p, room, cs);
@@ -132,12 +155,12 @@ int main() {
             frame(p, room, cs, in);
             if (p.y() < 10.5f && p.x() < 8) reached = true;
         }
-        check(!reached, "the heart ledge can't be reached with a single jump");
+        check(!reached, "a shelf 5 tiles up can't be reached with a single jump");
     }
 
     // ---------------------------------------------------------------- enemies
     {
-        Room room = loadRoom("room2");
+        Room room = testRoom("veil");
         CollisionSystem cs;
         Player p;
         PatrolEnemy e;
@@ -153,7 +176,7 @@ int main() {
         check(!fell, "patrol enemies turn back at spike pits");
     }
     {
-        Room room = loadRoom("room4");
+        Room room = testRoom("arena");
         CollisionSystem cs;
         Player p = makePlayer(20, 15, false, false);
         Boss boss;
@@ -196,7 +219,7 @@ int main() {
     }
     {
         // A knife thrown in the open arena flies, then breaks on the far wall.
-        Room room = loadRoom("room4");
+        Room room = testRoom("arena");
         CollisionSystem cs;
         Player p = makePlayer(50, 15, false, false);
         p.gainEnergy(1);

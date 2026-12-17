@@ -22,11 +22,11 @@ struct Style {
 };
 
 constexpr short ORANGE = 208, GREY = 244, DARK_GREY = 238, LIGHT_GREY = 250, BROWN = 130,
-                PURPLE = 135, SKY = 75, CRIMSON = 160;
+                PURPLE = 135, SKY = 75, CRIMSON = 160, DEEP_BLUE = 27, MOSS = 34, ICE = 51;
 
 Style styleOf(Color c) {
     switch (c) {
-        case Color::Wall:         return {GREY, COLOR_WHITE, -1, false, false};
+        case Color::Wall:         return {246, COLOR_WHITE, -1, false, false};
         case Color::Floor:        return {DARK_GREY, COLOR_BLUE, -1, false, true};
         case Color::Door:         return {ORANGE, COLOR_YELLOW, -1, false, false};
         case Color::Column:       return {BROWN, COLOR_YELLOW, -1, false, true};
@@ -36,6 +36,11 @@ Style styleOf(Color c) {
         case Color::DebrisPurple: return {PURPLE, COLOR_MAGENTA, -1, false, false};
         case Color::Spike:        return {CRIMSON, COLOR_RED, -1, true, false};
         case Color::Veil:         return {PURPLE, COLOR_MAGENTA, -1, true, false};
+        case Color::Water:        return {DEEP_BLUE, COLOR_BLUE, -1, true, false};
+        case Color::Fungus:       return {MOSS, COLOR_GREEN, -1, false, false};
+        case Color::Crystal:      return {ICE, COLOR_CYAN, -1, true, false};
+        case Color::Seal:         return {CRIMSON, COLOR_RED, -1, false, false};
+        case Color::Daylight:     return {COLOR_BLACK, COLOR_BLACK, COLOR_YELLOW, false, false};
         case Color::Checkpoint:   return {COLOR_BLACK, COLOR_BLACK, COLOR_GREEN, false, false};
         case Color::DashOrb:      return {COLOR_BLACK, COLOR_BLACK, COLOR_CYAN, false, false};
         case Color::JumpOrb:      return {COLOR_BLACK, COLOR_BLACK, COLOR_YELLOW, false, false};
@@ -100,7 +105,13 @@ bool utf8Locale() {
 }
 
 // ---------------------------------------------------------------- symbols
-const Glyph DOT{".", '.'}, WALL{"#", '#'}, DOOR{"+", '+'}, SPIKE{"^", '^'};
+const Glyph DOT{".", '.'};
+// Cave outlines: thin lines with rounded corners that trace the edge of the rock.
+const Glyph EDGE_H{"\u2500", '-'}, EDGE_V{"\u2502", '|'}, EDGE_DOT{"\u00B7", '+'};
+const Glyph EDGE_TL{"\u256D", '+'}, EDGE_TR{"\u256E", '+'}, EDGE_BL{"\u2570", '+'}, EDGE_BR{"\u256F", '+'};
+const Glyph EDGE_T_DOWN{"\u252C", '+'}, EDGE_T_UP{"\u2534", '+'}, EDGE_T_RIGHT{"\u251C", '+'}, EDGE_T_LEFT{"\u2524", '+'};
+const Glyph EDGE_CROSS{"\u253C", '+'};
+const Glyph DOOR{"+", '+'}, SPIKE{"^", '^'};
 const Glyph BOX_TL{"\u250C", '+'}, BOX_TR{"\u2510", '+'}, BOX_BL{"\u2514", '+'}, BOX_BR{"\u2518", '+'};
 const Glyph BOX_H{"\u2500", '-'}, BOX_V{"\u2502", '|'};
 const Glyph BRIDGE_L{"\u255E", '['}, BRIDGE_R{"\u2561", ']'}, BRIDGE_LINK{"\u2550", '='}, BLOCK{"\u25A0", 'o'};
@@ -108,6 +119,8 @@ const Glyph POST_TOP{"\u2565", '|'}, POST_BOTTOM{"\u2568", '|'}, POST{"\u2551", 
 const Glyph COLUMN_CAP{"\u2564", 'T'}, COLUMN{"\u2551", '|'};
 const Glyph VEIL_A{"\u00A6", '|'}, VEIL_B{":", ':'};
 const Glyph CHECKPOINT{"\u00CE", 'I'}, DASH_ORB{"\u00BB", '>'}, JUMP_ORB{"Y", 'Y'}, HEART{"\u2665", 'o'};
+const Glyph WATER_A{"\u2248", '~'}, WATER_B{"~", '~'}, FUNGUS{"\u2663", '"'}, CRYSTAL{"\u2666", '*'};
+const Glyph SEAL{"\u2593", '%'}, DAYLIGHT{"\u263C", '*'};
 const Glyph DEBRIS[4] = {{"[", '['}, {"%", '%'}, {"\u00D7", 'x'}, {"[", '['}};
 
 }  // namespace
@@ -224,7 +237,27 @@ Glyph Renderer::tileGlyph(const Room& room, int tx, int ty, int frame, Color& co
 
     switch (c) {
         case tiles::Air: color = Color::Floor; return DOT;
-        case tiles::Wall: color = Color::Wall; return WALL;
+        case tiles::Wall: {
+            // Join to a neighbouring wall only when both face the same open space, so
+            // the line follows the cave's edge instead of branching into solid rock.
+            color = Color::Wall;
+            auto open = [&](int x, int y) { return room.inside(x, y) && !tiles::isSolid(room.at(x, y)); };
+            auto wall = [&](int x, int y) { return room.at(x, y) == tiles::Wall; };
+            bool r = wall(tx + 1, ty) && (open(tx, ty - 1) || open(tx + 1, ty - 1) || open(tx, ty + 1) || open(tx + 1, ty + 1));
+            bool l = wall(tx - 1, ty) && (open(tx, ty - 1) || open(tx - 1, ty - 1) || open(tx, ty + 1) || open(tx - 1, ty + 1));
+            bool d = wall(tx, ty + 1) && (open(tx - 1, ty) || open(tx - 1, ty + 1) || open(tx + 1, ty) || open(tx + 1, ty + 1));
+            bool u = wall(tx, ty - 1) && (open(tx - 1, ty) || open(tx - 1, ty - 1) || open(tx + 1, ty) || open(tx + 1, ty - 1));
+            int links = u + d + l + r;
+            if (links == 4) return EDGE_CROSS;
+            if (links == 3) return !u ? EDGE_T_DOWN : !d ? EDGE_T_UP : !l ? EDGE_T_RIGHT : EDGE_T_LEFT;
+            if (d && r) return EDGE_TL;
+            if (d && l) return EDGE_TR;
+            if (u && r) return EDGE_BL;
+            if (u && l) return EDGE_BR;
+            if (l || r) return EDGE_H;
+            if (u || d) return EDGE_V;
+            return EDGE_DOT;
+        }
         case tiles::Door: color = Color::Door; bold = true; return DOOR;
         case tiles::Spike: color = Color::Spike; return SPIKE;
         case tiles::Veil: color = Color::Veil; return (frame / 4) % 2 ? VEIL_A : VEIL_B;
@@ -232,6 +265,11 @@ Glyph Renderer::tileGlyph(const Room& room, int tx, int ty, int frame, Color& co
         case tiles::DashOrb: color = Color::DashOrb; return DASH_ORB;
         case tiles::JumpOrb: color = Color::JumpOrb; bold = true; return JUMP_ORB;
         case tiles::Heart: color = Color::Heart; return HEART;
+        case tiles::Water: color = Color::Water; return ((tx + frame / 8) % 3 == 0) ? WATER_B : WATER_A;
+        case tiles::Fungus: color = Color::Fungus; return FUNGUS;
+        case tiles::Crystal: color = Color::Crystal; return CRYSTAL;
+        case tiles::Seal: color = Color::Seal; return SEAL;
+        case tiles::Exit: color = Color::Daylight; return DAYLIGHT;
 
         case tiles::Debris: {
             int pick = (tx * 7 + ty * 13) % 4;
@@ -281,13 +319,15 @@ Glyph Renderer::tileGlyph(const Room& room, int tx, int ty, int frame, Color& co
     }
 }
 
-void Renderer::drawRoom(const Room& room, int ox, int oy, int frame) {
-    for (int ty = 0; ty < room.height(); ++ty) {
-        for (int tx = 0; tx < room.width(); ++tx) {
+void Renderer::drawRoom(const Room& room, int ox, int oy, int camX, int camY, int viewW, int viewH, int frame) {
+    for (int vy = 0; vy < viewH; ++vy) {
+        for (int vx = 0; vx < viewW; ++vx) {
+            int tx = camX + vx, ty = camY + vy;
+            if (!room.inside(tx, ty)) continue;
             Color color = Color::Default;
             bool bold = false;
             Glyph g = tileGlyph(room, tx, ty, frame, color, bold);
-            if (g.ascii != ' ') drawGlyph(ox + tx, oy + ty, g, color, bold);
+            if (g.ascii != ' ') drawGlyph(ox + vx, oy + vy, g, color, bold);
         }
     }
 }

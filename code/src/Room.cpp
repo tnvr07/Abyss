@@ -5,7 +5,7 @@
 
 namespace {
 bool isSpawnMarker(char c) {
-    return c == 'P' || c == 'L' || c == 'R' || c == 'p' || c == 'c' || c == 'W';
+    return c == 'P' || c == 'L' || c == 'R' || c == 'D' || c == 'T' || c == 'p' || c == 'c' || c == 'W';
 }
 }  // namespace
 
@@ -15,16 +15,27 @@ bool Room::load(const std::string& path, const std::string& roomId, std::string&
         error = "Could not open map file: " + path;
         return false;
     }
+    std::vector<std::string> lines;
+    std::string line;
+    while (std::getline(in, line)) lines.push_back(line);
+    if (!loadFromLines(lines, roomId, error)) {
+        error += " (" + path + ")";
+        return false;
+    }
+    return true;
+}
 
+bool Room::loadFromLines(const std::vector<std::string>& lines, const std::string& roomId, std::string& error) {
     id_ = roomId;
     name_ = roomId;
     left_.clear();
     right_.clear();
+    up_.clear();
+    down_.clear();
     grid_.clear();
     spawns_.clear();
 
-    std::string line;
-    while (std::getline(in, line)) {
+    for (std::string line : lines) {
         if (!line.empty() && line.back() == '\r') line.pop_back();  // Windows line endings
         if (!line.empty() && line[0] == '@') {
             auto eq = line.find('=');
@@ -34,6 +45,8 @@ bool Room::load(const std::string& path, const std::string& roomId, std::string&
             if (key == "name") name_ = value;
             else if (key == "left") left_ = value;
             else if (key == "right") right_ = value;
+            else if (key == "up") up_ = value;
+            else if (key == "down") down_ = value;
             continue;
         }
         grid_.push_back(line);
@@ -41,7 +54,7 @@ bool Room::load(const std::string& path, const std::string& roomId, std::string&
     while (!grid_.empty() && grid_.back().empty()) grid_.pop_back();
 
     if (grid_.empty()) {
-        error = "Map file has no rows: " + path;
+        error = "Map has no rows";
         return false;
     }
 
@@ -73,6 +86,12 @@ char Room::at(int tx, int ty) const {
 
 void Room::clearTile(int tx, int ty) {
     if (inside(tx, ty)) grid_[ty][tx] = tiles::Air;
+}
+
+void Room::openSeals() {
+    for (auto& row : grid_)
+        for (auto& c : row)
+            if (c == tiles::Seal) c = tiles::Air;
 }
 
 bool Room::findSpawn(char kind, int& tx, int& ty) const {

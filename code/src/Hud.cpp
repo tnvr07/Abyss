@@ -3,7 +3,7 @@
 #include <algorithm>
 
 namespace {
-const Glyph HEART{"\u2665", 'o'}, PIP{"\u25A0", '|'}, EMPTY{"\u00B7", '.'}, LINK_H{"\u2500", '-'}, LINK_V{"\u2502", '|'};
+const Glyph HEART{"\u2665", 'o'}, PIP{"\u25A0", '|'}, EMPTY{"\u00B7", '.'}, LINK_V{"\u2502", '|'};
 }  // namespace
 
 // ------------------------------------------------------------------ message line
@@ -25,15 +25,15 @@ void Hud::drawFooter(Renderer& r, int ox, int y) const {
 
 // ------------------------------------------------------------------ status bar
 
-void Hud::drawStatus(Renderer& r, int ox, const Room& room, const Player& player,
+void Hud::drawStatus(Renderer& r, int ox, int width, const Room& room, const Player& player,
                      const std::vector<std::unique_ptr<Enemy>>& enemies) const {
     r.drawText(ox, 0, "ABYSS", Color::Title, true);
     r.drawText(ox + 7, 0, room.name(), Color::Hud, true);
 
     // Right side of the first row: health and energy
     const std::string hpLabel = "HP ", enLabel = "  EN ";
-    int width = static_cast<int>(hpLabel.size() + enLabel.size()) + player.maxHp() + player.maxEnergy();
-    int x = ox + room.width() - width;
+    int barsWidth = static_cast<int>(hpLabel.size() + enLabel.size()) + player.maxHp() + player.maxEnergy();
+    int x = ox + width - barsWidth;
     r.drawText(x, 0, hpLabel, Color::Hud);
     x += static_cast<int>(hpLabel.size());
     for (int i = 0; i < player.maxHp(); ++i) {
@@ -53,7 +53,7 @@ void Hud::drawStatus(Renderer& r, int ox, const Room& room, const Player& player
     for (const auto& e : enemies) {
         if (!e->showsHealthBar()) continue;
         std::string label = e->healthBarLabel() + " ";
-        int bx = ox + room.width() - static_cast<int>(label.size()) - e->maxHp();
+        int bx = ox + width - static_cast<int>(label.size()) - e->maxHp();
         r.drawText(bx, 1, label, Color::Boss, true);
         bx += static_cast<int>(label.size());
         for (int i = 0; i < e->maxHp(); ++i) {
@@ -66,41 +66,31 @@ void Hud::drawStatus(Renderer& r, int ox, const Room& room, const Player& player
 // ------------------------------------------------------------------ map screen
 
 void Hud::drawMap(Renderer& r, const std::vector<MapRoom>& rooms) const {
-    // One box per room, linked left to right. Unvisited rooms stay hidden.
-    size_t inner = 3;
-    for (const auto& room : rooms) inner = std::max(inner, (room.visited ? room.label.size() : 3) + 2);
-    int boxW = static_cast<int>(inner) + 2;
-    const int gap = 3;
+    // The Abyss as a column of areas, surface at the top. Unvisited areas stay hidden.
+    const std::string title = "MAP OF THE ABYSS";
+    size_t nameW = 3;
+    for (const auto& room : rooms) nameW = std::max(nameW, room.label.size());
     int n = static_cast<int>(rooms.size());
-    int total = n * boxW + (n - 1) * gap;
-    bool horizontal = total + 4 <= r.cols();
-
-    int panelW = horizontal ? total + 4 : boxW + 4;
-    int panelH = horizontal ? 10 : n * 4 + 5;
+    int panelW = std::max(static_cast<int>(title.size()), static_cast<int>(nameW) + 22) + 6;
+    int panelH = 2 * n - 1 + 8;
     int px = (r.cols() - panelW) / 2, py = std::max(0, (r.rows() - panelH) / 2);
     r.drawPanel(px, py, panelW, panelH, Color::Hud);
-    r.drawText(px + 2, py + 1, "MAP OF THE ABYSS", Color::Title, true);
+    r.drawText(px + 3, py + 1, title, Color::Title, true);
+    r.drawText(px + 3, py + 3, "surface", Color::Warn, true);
 
     for (int i = 0; i < n; ++i) {
         const MapRoom& room = rooms[i];
-        int bx = horizontal ? px + 2 + i * (boxW + gap) : px + 2;
-        int by = horizontal ? py + 3 : py + 3 + i * 4;
+        int y = py + 4 + 2 * i;
         Color c = room.current ? Color::Player : room.visited ? Color::Hud : Color::HudDim;
-        std::string name = " " + (room.visited ? room.label : std::string("???"));
-        std::string marks = room.current ? " @ you" : "";
-        if (room.checkpoint) marks += " !";
-        r.drawBox(bx, by, boxW, 4, c, true);
-        r.drawText(bx + 1, by + 1, name, c, room.current);
-        r.drawText(bx + 1, by + 2, marks, c, room.current);
-        if (i + 1 < n) {
-            if (horizontal)
-                for (int g = 0; g < gap; ++g) r.drawGlyph(bx + boxW + g, by + 1, LINK_H, Color::Hud);
-            else
-                r.drawGlyph(bx + boxW / 2, by + 4, LINK_V, Color::Hud);
-        }
+        r.drawGlyph(px + 4, y, room.current ? Glyph{"\u25C6", '@'} : Glyph{"\u25C7", 'o'}, c, true);
+        r.drawText(px + 6, y, room.visited ? room.label : "???", c, room.current);
+        std::string marks = room.current ? "@ you" : "";
+        if (room.checkpoint) marks += marks.empty() ? "! lantern" : "  ! lantern";
+        r.drawText(px + 8 + static_cast<int>(nameW), y, marks, c, room.current);
+        if (i + 1 < n) r.drawGlyph(px + 4, y + 1, LINK_V, Color::HudDim);
     }
-    int legendY = horizontal ? py + 8 : py + panelH - 2;
-    r.drawText(px + 2, legendY, "@ you are here   ! last lantern   M or ENTER to close", Color::HudDim, true);
+    r.drawText(px + 3, py + panelH - 3, "the deep", Color::HudDim, true);
+    r.drawText(px + 3, py + panelH - 2, "M or ENTER to close", Color::HudDim, true);
 }
 
 // ------------------------------------------------------------------ title and panels

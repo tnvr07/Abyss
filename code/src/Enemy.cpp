@@ -89,8 +89,8 @@ void Boss::think(const Player& player, const Room&, const CollisionSystem&) {
     switch (state_) {
         case State::Dormant:
             vx_ = 0;
-            // Wakes when the player drops into the arena.
-            if (player.x() > 9.5f && player.y() > 10.5f) {
+            // Wakes when the player comes down to its level of the arena.
+            if (std::fabs(dx) < 26.0f && std::fabs(player.centerY() - centerY()) < 4.0f) {
                 state_ = State::Idle;
                 timer_ = 30;
             }

@@ -13,8 +13,8 @@ int tileOf(float v) { return static_cast<int>(std::floor(v)); }
 }  // namespace
 
 bool CollisionSystem::solidFor(const Entity& e, const Room& room, int tx, int ty) const {
-    if (ty < 0 || ty >= room.height()) return true;               // floor and ceiling of the world
-    if (tx < 0 || tx >= room.width()) return !e.canLeaveRoom();   // open edges are exits for the player
+    // Beyond the edge of the map: an exit for the player, a wall for everything else.
+    if (ty < 0 || ty >= room.height() || tx < 0 || tx >= room.width()) return !e.canLeaveRoom();
     char c = room.at(tx, ty);
     if (tiles::isSolid(c)) return true;
     if (c == tiles::Veil) return !e.passesBarriers();

@@ -21,6 +21,7 @@ enum class Color {
     Default,
     // world
     Wall, Floor, Door, Column, Machine, MachineFill, DebrisOrange, DebrisPurple, Spike, Veil,
+    Water, Fungus, Crystal, Seal, Daylight,
     // highlighted cells (dark symbol on a coloured background)
     Checkpoint, DashOrb, JumpOrb,
     Heart,

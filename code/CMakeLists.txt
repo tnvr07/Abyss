@@ -67,3 +67,17 @@ add_executable(physics_test
 )
 target_compile_definitions(physics_test PRIVATE ABYSS_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/maps")
 add_test(NAME physics COMMAND physics_test)
+
+# Map checker: plays every room with the real physics and checks the ability gates.
+add_executable(map_test
+    tests/map_test.cpp
+    src/CollisionSystem.cpp
+    src/Player.cpp
+    src/Projectile.cpp
+    src/Room.cpp
+)
+target_compile_definitions(map_test PRIVATE ABYSS_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/maps")
+if(NOT MSVC)
+    target_compile_options(map_test PRIVATE -O2)   # it simulates millions of frames
+endif()
+add_test(NAME maps COMMAND map_test)

@@ -16,7 +16,8 @@
 #include "Room.h"
 #include "SaveManager.h"
 
-// Owns the world and runs the game loop. It coordinates the other classes but
+// Owns the world and runs the game loop. The world is a stack of rooms: you
+// start at the bottom of the Abyss and climb up through @up links to daylight. It coordinates the other classes but
 // leaves the actual work to them. Each frame does the same five steps:
 //   1. read input        (InputHandler)
 //   2. update entities   (Player, Enemy)
@@ -53,6 +54,7 @@ private:
 
     // ---- Drawing
     void draw();
+    void updateCamera();
     void drawWorld(int ox, int oy);
     std::vector<Hud::MapRoom> mapRooms() const;
 
@@ -81,4 +83,8 @@ private:
     int frame_ = 0;
     int deathTimer_ = 0;
     int veilHintCooldown_ = 0;
+
+    // Camera: the part of the room on screen (rooms can be taller than the terminal)
+    int camX_ = 0, camY_ = 0, viewW_ = 0, viewH_ = 0;
+    bool snapCamera_ = true;
 };
